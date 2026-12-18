@@ -26,7 +26,7 @@ try{
  const a={name:'练习甲',password:randomUUID()},b={name:'练习乙',password:randomUUID()}
  const guest=await call('study');assert.equal(guest.signedIn,false)
  const page=await(await fetch(base+'/')).text()
- for(const m of page.matchAll(/(?:src|href)="([^"]+)"/g))assert.equal((await fetch(base+'/'+m[1])).status,200)
+ for(const m of page.matchAll(/(?:src|href)="([^"]+)"/g))if(!/^https?:/.test(m[1]))assert.equal((await fetch(base+'/'+m[1])).status,200)
  for(const item of ['server.mjs','progress.mjs','data/english.db'])assert.equal((await fetch(base+'/'+item)).status,404)
  assert.equal((await call('register',a,'','','https://example.net')).status,403)
  const p=await call('register',a),other=await call('register',b)

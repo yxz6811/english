@@ -108,7 +108,7 @@ export function makeApp({database,origin,proxy=false}){
    const req=new Request(origin+path,{method:incoming.method,headers,body:n?Buffer.concat(chunks):undefined})
    const ip=proxy?(headers.get('x-real-ip')||'proxy'):incoming.socket.remoteAddress
    const res=await route(req,ip)
-   out.writeHead(res.status,{...Object.fromEntries(res.headers),'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"})
+   out.writeHead(res.status,{...Object.fromEntries(res.headers),'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','content-security-policy':"default-src 'self'; script-src 'self' https://cloud.umami.is; connect-src 'self' https://gateway.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"})
    out.end(Buffer.from(await res.arrayBuffer()))
   }catch{if(!out.headersSent)out.writeHead(500);out.end()}
  })

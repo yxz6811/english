@@ -17,8 +17,8 @@ const ico=(id,n=18)=>'<svg aria-hidden="true" width="'+n+'" height="'+n+'" viewB
 const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const act=(cmd,name,c='btn',attr='')=>'<button type="button" class="'+c+'" data-a="'+cmd+'" '+attr+'>'+name+'</button>'
 const link=(path,label,c='btn')=>'<a href="#'+path+'" class="'+c+'">'+label+'</a>'
-const song='<a class="soft btn" target="_blank" rel="noopener" href="https://www.pep.com.cn/zslth/yyptzy/czyy/8s/">'+ico('head')+' 课本听力</a>'
 const K='shici.g8.v2';let volatile=false,timer
+const speakFail='这个浏览器暂时读不出来，可以看着英文自己读'
 function toast(msg){$('#toast').textContent=msg;$('#toast').className='on';clearTimeout(timer);timer=setTimeout(()=>$('#toast').className='',3000)}
 const jokeVoice=/bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|zarvox|wobble/i
 /**
@@ -37,13 +37,13 @@ function englishVoice(){
  */
 function speakEnglish(text){
  const synth=window.speechSynthesis
- if(!synth||!text){toast('当前设备暂时无法朗读，请用课本听力');return}
+ if(!synth||!text){toast(speakFail);return}
  const token=++speakToken
  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
  const attempt=(retry)=>{
   if(token!==speakToken)return
   const voice=englishVoice()
-  if(!voice){toast('当前设备暂时无法朗读，请用课本听力');return}
+  if(!voice){toast(speakFail);return}
   const utter=new SpeechSynthesisUtterance(text)
   utter.voice=voice;utter.lang=voice.lang||'en-US';utter.rate=.85
   let started=false,settled=false
@@ -53,7 +53,7 @@ function speakEnglish(text){
    settled=true
    if(token!==speakToken)return
    if(e.error==='interrupted'||e.error==='canceled'||e.error==='cancelled')return
-   toast('当前设备暂时无法朗读，请用课本听力')
+   toast(speakFail)
   }
   if(synth.paused)synth.resume()
   synth.speak(utter)
@@ -88,6 +88,16 @@ function freshDeck(){
  deckQueue=E.wordSet(wu,side).map(w=>w.id)
  flipped=false;deckSeen=0;deckAgain=0;deckDone=!deckQueue.length
 }
+/**
+ * 拼写小测优先抽本轮点过「再看一次」的词，其余随机补满 10 个。
+ * @returns {object[]}
+ */
+function spellingList(){
+ const pool=E.wordSet(wu,side)
+ const due=E.shuffle(pool.filter(w=>againIds.has(w.id))).slice(0,10)
+ const rest=E.shuffle(pool.filter(w=>!againIds.has(w.id))).slice(0,10-due.length)
+ return E.shuffle(due.concat(rest))
+}
 let E,units,topics,words,diag,plan
 function setCourse(data){
  const local=setup(course,()=>data,StudySync.write)
@@ -96,7 +106,7 @@ function setCourse(data){
  ;({units,topics,words,diag,plan}=E)
 }
 const unitIcon=(u)=>'<img class="stamp" src="u'+u+'.svg" alt="">'
-let run=null, selected=0,term='',cat='全部',arch=false,wu=1,side=0,dir=0,deckQueue=[],deckSeen=0,deckAgain=0,deckDone=false,flipped=false,speakToken=0,idx=0
+let run=null, selected=0,term='',cat='全部',arch=false,wu=1,side=0,dir=0,deckQueue=[],deckSeen=0,deckAgain=0,deckDone=false,flipped=false,againIds=new Set(),speakToken=0,idx=0
 icons.user='M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0zM4 21v-2c0-5 16-5 16 0v2'
 icons.cloud='M6 18a5 5 0 0 1-.6-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 .3 9H6Zm3-5 2 2 4-4'
 const navs=[['home','学习首页'],['book','知识点'],['card','单词卡'],['wrong','错题本'],['plan','30 天计划'],['chart','学习统计']]
@@ -111,10 +121,10 @@ const head=(name,detail,extra='')=>'<div class="heading"><div><h1>'+name+'</h1><
 function subhead(t,m=''){return '<div class="sectionHead"><h2>'+t+'</h2>'+m+'</div>'}
 function home(){
 let st=E.stats(),q=E.next(),u=q.u,unit=units[u-1],day=st.day,v=plan[day-1]
-let body='<section class="hero"><div><div class="kicker"><span>UNIT '+u+'</span>'+unit[1]+'</div><h1>'+unit[0]+'</h1><p>'+unit[2]+'</p><div class="actions">'+link('learn/'+topics.indexOf(q),ico('play')+(st.done===64?'复习知识点':st.count?'继续学习':'开始学习'))+act('unit:'+u,ico('pencil')+'单元练习','btn white')+'</div></div></section>'
+let body='<section class="hero"><div><p class="edition">人教版 · 八年级上册</p><div class="kicker"><span>UNIT '+u+'</span>'+unit[1]+'</div><h1>'+unit[0]+'</h1><p>'+unit[2]+'</p><div class="actions">'+link('learn/'+topics.indexOf(q),ico('play')+(st.done===64?'复习知识点':st.count?'继续学习':'开始学习'))+act('unit:'+u,ico('pencil')+'单元练习','btn white')+'</div></div></section>'
 let cards=units.map(([en,nc,g],i)=>{let a=E.forUnit(i+1).filter(E.mastered).length;return link('learn/'+(topics.findIndex(t=>t.u===i+1&&!E.mastered(t))>=0?topics.findIndex(t=>t.u===i+1&&!E.mastered(t)):i*8),unitIcon(i+1)+'<div class="grow"><div class="meta">UNIT '+(i+1)+'<span>'+a+' / 8</span></div><h3>'+nc+'</h3>'+progress(a,8)+'</div>','course panel')}).join('')
 body+='<div class="homegrid"><section>'+subhead('单元课程',link('book',ico('book',17)+'全部知识点','link'))+'<div class="unitgrid">'+cards+'</div></section><aside>'+subhead('学习进度',link('chart',ico('chart',17)+' 查看统计','link'))+
-'<div class="panel tracker"><div class="ring" style="--percent:'+st.done*100/64+'%"><div><b>'+Math.round(st.done*100/64)+'%</b><small>已掌握</small></div></div><div class="metrics"><div>知识点<b>'+st.done+' <small>/ 64</small></b></div><div>单词拼写<b>'+st.words+' <small>/ 325</small></b></div><div>待复习错题<b class="orange">'+st.err+' <small>题</small></b></div></div></div>'+
+'<div class="panel tracker"><div class="ring" style="--percent:'+st.done*100/64+'%"><div><b>'+Math.round(st.done*100/64)+'%</b><small>已掌握</small></div></div><div class="metrics"><div>知识点<b>'+st.done+' <small>/ 64</small></b></div><div>拼写已掌握<b>'+st.words+' <small>/ 325</small></b></div><div>待复习错题<b class="orange">'+st.err+' <small>题</small></b></div></div></div>'+
 '<div class="panel today"><div class="daytop">'+ico('plan')+' 今日计划<span>DAY '+day+' / 30</span></div><h3>'+(st.days===30?'30 天已打卡':v[0])+'</h3><p>'+v[1]+'</p>'+act('daily:'+day,st.days===30?'复习练习':day===1?'开始摸底测验':'开始今日练习','btn soft full')+'</div></aside></div>'
 page('home',body)}
 const options=(u,noAll=false)=>'<div class="select"><select id="unit" aria-label="单元">'+(noAll?'':'<option value="0">全部单元</option>')+units.map((x,i)=>'<option value="'+(i+1)+'" '+(u===i+1?'selected':'')+'>Unit '+(i+1)+' · '+x[1]+'</option>').join('')+'</select></div>'
@@ -123,12 +133,13 @@ const cats=['全部','语法','搭配','阅读','写作']
 function listMarkup(){
 let filtered=topics.filter(q=>(!selected||q.u===selected)&&(cat==='全部'||cat===q.cat)&&[q.title,q.rule,q.q,q.eg,q.ans].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
 return filtered.length?'<div class="library">'+filtered.map(q=>link('learn/'+topics.indexOf(q),'<div class="meta">UNIT '+q.u+'　·　'+q.cat+'　·　p.'+q.p+'<span>'+(E.status(q))+'</span></div><h3>'+q.title+'</h3><p>'+q.eg+'</p>','panel topic')).join('')+'</div>':empty('没有匹配的知识点','试试搜索“过去时”“if”或“比较级”。',act('resetfilter','显示全部'))}
-function library(scroll=true){page('book',head('知识点','8 个单元 · 64 节，每节 60 道随堂题，每轮随机抽 10 道。',act('mix',ico('pencil')+'综合练习'))+'<div class="tools">'+options(selected)+'<label class="search">'+ico('search')+'<input type="search" id="find" value="'+safe(term)+'" placeholder="搜索知识点、短语或例句"></label>'+chips(cats,cat,'cat')+'</div><div id="results">'+listMarkup()+'</div>',scroll)}
+function library(scroll=true){page('book',head('知识点','8 个单元 · 64 节，每节 60 道随堂题，每轮随机抽 10 道。有错题时显示待复习，连续答对 2 次后改为已掌握。',act('mix',ico('pencil')+'综合练习'))+'<div class="tools">'+options(selected)+'<label class="search">'+ico('search')+'<input type="search" id="find" value="'+safe(term)+'" placeholder="搜索知识点、短语或例句"></label>'+chips(cats,cat,'cat')+'</div><div id="results">'+listMarkup()+'</div>',scroll)}
 function learn(i){
 let q=topics[i];if(!q)return home()
 idx=i;E.visit(i);let unit=units[q.u-1],done=E.mastered(q)
 let menu='<aside class="panel menu">'+unitIcon(q.u)+'<h2>Unit '+q.u+' · '+unit[1]+'</h2>'+E.forUnit(q.u).map((t,k)=>link('learn/'+topics.indexOf(t),'<span>'+(E.mastered(t)?ico('check',16):k+1)+'</span>'+t.title,t===q?'current':'')).join('')+act('unit:'+q.u,'全单元练习','btn soft full')+'</aside>'
-page('book','<div class="trail">'+link('book','知识点','link')+' / Unit '+q.u+' / '+q.cat+' · p.'+q.p+'</div><div class="lesson">'+menu+'<section class="panel detail"><div class="meta">UNIT '+q.u+'　·　'+unit[0]+'<span>'+(done?'已掌握':'第 '+(i%8+1)+' / 8 节')+'</span></div><h1>'+q.title+'</h1><p class="rule">'+q.rule+'</p><div class="worked"><small>例题</small><h3>'+q.eg+'</h3><details><summary>查看答案与讲解</summary><p><b>'+q.ans+'</b></p>'+q.why+'</details></div><div id="task"></div><div class="footactions">'+(i>0?link('learn/'+(i-1),'上一节','link'):link('book','全部知识点','link'))+song+(i<63?link('learn/'+(i+1),i%8===7?'下一单元':'下一节','btn'):link('home','回到首页'))+'</div></section></div>')
+const jump='<div class="lessonjump">'+(i>0?link('learn/'+(i-1),'上一节','link'):'<span></span>')+(i<63?link('learn/'+(i+1),i%8===7?'下一单元':'下一节','link'):'<span></span>')+'</div>'
+page('book','<div class="trail">'+link('book','知识点','link')+' / Unit '+q.u+' / '+q.cat+' · p.'+q.p+'</div><div class="lesson">'+menu+'<section class="panel detail">'+jump+'<div class="meta">UNIT '+q.u+'　·　'+unit[0]+'<span>'+(done?'已掌握':'第 '+(i%8+1)+' / 8 节')+'</span></div><h1>'+q.title+'</h1><p class="rule">'+q.rule+'</p><div class="worked"><small>例题</small><h3>'+q.eg+'</h3><details><summary>查看答案与讲解</summary><p><b>'+q.ans+'</b></p>'+q.why+'</details></div><div id="task"></div><div class="footactions">'+(i>0?link('learn/'+(i-1),'上一节','link'):link('book','全部知识点','link'))+(i<63?link('learn/'+(i+1),i%8===7?'下一单元':'下一节','btn'):link('home','回到首页'))+'</div></section></div>')
 showLesson(E.lesson(i))
 }
 function showLesson(batch,scroll=false){
@@ -145,7 +156,10 @@ function roundProgress(){
 function roundResult(){
  const {round,score,list,answers,missed}=E.lesson(idx)
  const count=round%6
- return '<div class="roundresult"><div class="meta">第 '+round+' 轮完成</div><h2>答对 '+score+' / 10 题</h2><p>'+(missed.length?'错题已收录到错题本。':'全对！')+(count?'本组还有 '+(6-count)*10+' 道新题。':'这组 60 题已完成，下一轮将重新随机抽题。')+'</p><div class="actions">'+act('redo',ico('flip')+'再练一次')+(missed.length?act('fixround','重练本轮错题','btn soft'):'')+'</div><details class="roundreview"><summary>回看本轮 10 道题与讲解</summary>'+list.map((q,i)=>'<article><b class="'+(answers[i]?'red':'')+'">'+(i+1)+' · '+(answers[i]?'答错':'答对')+'</b><h3>'+safe(q.q)+'</h3>'+(answers[i]?'<p>你的选择　'+safe(q.opt[answers[i]])+'</p>':'')+'<p>正确答案　<strong>'+safe(q.opt[0])+'</strong></p><p>'+safe(q.exp)+'</p></article>').join('')+'</details></div>'
+ const held=E.mastered(topics[idx])
+ const lead=missed.length?'本轮错题已收录到错题本。':held?'这 10 题都对了，这一节已记为已掌握。':'这 10 题都对了。前面还有没消掉的错题。'
+ const rule=held?'':'错题连续答对 2 次后，这一节才会变成已掌握。'
+ return '<div class="roundresult"><div class="meta">第 '+round+' 轮完成</div><h2>答对 '+score+' / 10 题</h2><p>'+lead+rule+(count?'本组还有 '+(6-count)*10+' 道新题。':'这组 60 题已完成，下一轮将重新随机抽题。')+'</p><div class="actions">'+act('redo',ico('flip')+'再练一次')+(missed.length?act('fixround','重练本轮错题','btn soft'):'')+'</div><details class="roundreview"><summary>回看本轮 10 道题与讲解</summary>'+list.map((q,i)=>'<article><b class="'+(answers[i]?'red':'')+'">'+(i+1)+' · '+(answers[i]?'答错':'答对')+'</b><h3>'+safe(q.q)+'</h3>'+(answers[i]?'<p>你的选择　'+safe(q.opt[answers[i]])+'</p>':'')+'<p>正确答案　<strong>'+safe(q.opt[0])+'</strong></p><p>'+safe(q.exp)+'</p></article>').join('')+'</details></div>'
 }
 function start(list,title,d=0){
 if(!list.length){toast('暂时没有可练习的题目');return}
@@ -159,21 +173,23 @@ function task(){
 const r=run,q=r.list[r.i];r.answered=false;r.opts=E.shuffle(q.opt)
 let html='<div class="taskhead">'+(r.inline?'随堂练习':'<span>第 '+(r.i+1)+' / '+r.list.length+' 题</span>　Unit '+q.u+' · '+q.cat)+'</div>'
 if(r.inline)html='<div id="roundprogress">'+roundProgress()+'</div><div class="taskkind">'+q.kind+'　·　每节 60 题，每轮随机 10 题</div>'
-html+='<h2 class="prompt">'+(q.en?'请写出英文单词或词组<br><strong>'+q.zh+'</strong>':q.q.replaceAll('___','<em>　　　 </em>'))+'</h2>'
-html+=q.en?'<form id="spell"><input id="word" aria-label="英文拼写" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文" maxlength="80"><button class="btn">检查</button></form>'+act('unsure','暂时不会','link')+' '+act('hear:'+q.id,ico('sound')+'听发音','link'):'<div class="choices">'+r.opts.map((opt,i)=>act('answer:'+i,'<b>'+'ABC'[i]+'</b><span>'+opt+'</span>','choice')).join('')+'</div>'
+html+='<h2 class="prompt">'+(q.en?'请写出英文单词或词组<br><strong>'+q.zh+'</strong>':q.q.replaceAll('___','<em class="blank"></em>'))+'</h2>'
+html+=q.en?'<form id="spell"><input id="word" aria-label="英文拼写" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文" maxlength="80">'+act('hear:'+q.id,ico('sound')+'听发音','btn soft')+'<button class="btn">检查</button></form>'+act('unsure','暂时不会','link'):'<div class="choices">'+r.opts.map((opt,i)=>act('answer:'+i,'<b>'+'ABC'[i]+'</b><span>'+opt+'</span>','choice')).join('')+'</div>'
 $('#task').innerHTML=html+'<div id="feedback" aria-live="polite"></div>'
 if(q.en)$('#word').focus({preventScroll:true})
 }
 function answer(a){
 let r=run;if(!r||r.answered)return;const q=r.list[r.i];if(!a.trim()){toast('先输入你的答案');return}
 let ok=r.inline?E.grade(idx,r.i,a):E.record(q,a);if(ok===null){showLesson(E.lesson(idx));return}r.answered=true
-if(ok)r.score++;else r.missed.push(q)
+if(ok){r.score++;if(q.en)againIds.delete(q.id)}else r.missed.push(q)
 if(r.inline)$('#roundprogress').innerHTML=roundProgress()
 document.querySelectorAll('.choice').forEach((el,j)=>{el.disabled=true;if(r.opts[j]===q.opt[0])el.classList.add('yes');else if(r.opts[j]===a)el.classList.add('no')})
 document.querySelectorAll('#spell input,#spell button,[data-a="unsure"]').forEach(b=>b.disabled=true)
 let note=E.rec(q),status=ok?(note.miss?note.arch?'已移到已掌握':'再答对一次即可掌握':'回答正确'):'已自动加入错题本'
-$('#feedback').innerHTML='<div class="feedback '+(ok?'yes':'no')+'"><b>'+(ok?'答对了':'再想一想')+(status==='回答正确'?'':' · '+status)+'</b><p>正确答案　<strong>'+q.opt[0]+'</strong></p><p>'+q.exp+'</p></div>'+(r.inline&&r.i+1===r.list.length?roundResult():'<div class="actions">'+act('next',r.i+1===r.list.length?'查看结果':'下一题')+'</div>')
-updateHeader();$('#feedback').scrollIntoView({block:'nearest',behavior:'smooth'})
+updateHeader()
+if(r.inline&&r.i+1===r.list.length){$('#task').innerHTML=roundResult();$('#task').scrollIntoView({block:'start'});return}
+$('#feedback').innerHTML='<div class="feedback '+(ok?'yes':'no')+'"><b>'+(ok?'答对了':'答错了')+(status==='回答正确'?'':' · '+status)+'</b><p>正确答案　<strong>'+q.opt[0]+'</strong></p><p>'+q.exp+'</p></div><div class="actions">'+act('next',r.i+1===r.list.length?'查看结果':'下一题')+'</div>'
+$('#feedback').scrollIntoView({block:'end',behavior:'smooth'})
 }
 function updateHeader(){let nav=$('header');if(nav)nav.outerHTML=hdr(route()[0]);repaintSync()}
 function result(){let r=run
@@ -190,7 +206,7 @@ const tools='<div class="tools">'+options(wu,true)+chips(['全单元','A 栏','B
 const intro=head('单词卡','本组 '+pool.length+' 个词，拼写已掌握 '+pool.filter(E.mastered).length+' 个。一次一张，看过不算掌握。',spell)
 if(!deckQueue.length){
  const title=deckSeen?deckSeen+' 张都认识了':'这一组没有单词'
- const note=deckSeen?(deckAgain?'中途「再看一次」'+deckAgain+' 次。要确认会不会写，再做拼写小测。':'一遍就都认识了。要确认会不会写，再做拼写小测。'):'换一个单元再试。'
+ const note=deckSeen?(deckAgain?'点过「再看一次」的词会优先出现在拼写小测里。':'一遍就都认识了。要确认会不会写，再做拼写小测。'):'换一个单元再试。'
  page('card',intro+tools+'<div class="deck"><div class="panel flash flipped"><div class="meta">本轮结束</div><strong class="rounddone">'+title+'</strong><span class="meaning">'+note+'</span></div><div class="studybar">'+act('deck-restart','再来一轮')+act('spelling','拼写小测','btn soft')+'</div></div>',scroll)
  return
 }
@@ -200,7 +216,7 @@ const label=flipped?(zhFirst?'英文':'中文'):(zhFirst?'中文':'英文')
 page('card',intro+tools+'<div class="deck">'+act('turn','<div class="meta">UNIT '+w.u+'<span>还剩 '+deckQueue.length+'</span></div><em class="kickerface">'+label+'</em><strong>'+safe(flipped?back:front)+'</strong><small>'+(flipped?'点卡片可翻回正面':'先想一想，再点卡片')+'</small>','panel flash '+(flipped?'flipped':''))+'<div class="studybar">'+act('hear:'+w.id,ico('sound',21)+' 发音','btn soft')+(flipped?act('again-card','再看一次','btn white')+act('know-card','认识'):'')+'</div></div>',scroll)}
 function planner(scroll=true){
 const st=E.stats()
-page('plan',head('30 天学习计划','每天 45 分钟，另有 15 分钟可以用来练校内题。页码对应课本印刷页。',song)+'<div class="panel planner"><div class="sectionHead"><h2>完成 '+st.days+' / 30 天</h2>'+act('daily:'+st.day,'练习第 '+st.day+' 天','btn soft')+'</div>'+progress(st.days,30)+plan.map(([name,v,u],i)=>{let d=i+1,on=E.state().days.includes(d);return '<div class="planrow '+(on?'checked':d===st.day?'now':'')+'">'+act('tick:'+d,on?ico('check'):'','box','aria-label="第'+d+'天打卡" aria-pressed="'+on+'"')+'<div class="grow"><h3><span>DAY '+d+'</span>'+name+'</h3><p>'+v+'</p><div class="actions">'+(d===1?link('card/1/1','认词','link'):u?link('learn/'+((u-1)*8+(name.endsWith('A')?0:4)),'知识点','link')+link('card/'+u+'/'+(name.endsWith('A')?1:2),'词卡','link'):'')+act('daily:'+d,'开始练习','link')+'</div></div></div>'}).join('')+'</div>',scroll)}
+page('plan',head('30 天学习计划','每天 45 分钟，另有 15 分钟可以用来练校内题。页码对应课本印刷页。勾选是自己打卡，校内做完也可以勾。')+'<div class="panel planner"><div class="sectionHead"><h2>完成 '+st.days+' / 30 天</h2>'+act('daily:'+st.day,'练习第 '+st.day+' 天','btn soft')+'</div>'+progress(st.days,30)+plan.map(([name,v,u],i)=>{let d=i+1,on=E.state().days.includes(d);return '<div class="planrow '+(on?'checked':d===st.day?'now':'')+'">'+act('tick:'+d,on?ico('check'):'','box','aria-label="第'+d+'天打卡，自己勾选" aria-pressed="'+on+'" title="自己勾选即可，校内做完也可以打卡"')+'<div class="grow"><h3><span>DAY '+d+'</span>'+name+'</h3><p>'+v+'</p><div class="actions">'+(d===1?link('card/1/1','认词','link'):u?link('learn/'+((u-1)*8+(name.endsWith('A')?0:4)),'知识点','link')+link('card/'+u+'/'+(name.endsWith('A')?1:2),'词卡','link'):'')+act('daily:'+d,'开始练习','link')+'</div></div></div>'}).join('')+'</div>',scroll)}
 function route(){return (location.hash.slice(1)||'home').split('/')}
 function render(){run=null;const [id,a,b]=route()
 if(!E||StudySync.locked)return
@@ -238,7 +254,7 @@ case 'unsure':answer('暂时不会');break
 case 'next':if(!run.answered)return;if(run.inline){showLesson(E.lesson(idx),true);break}run.i++;run.i>=run.list.length?result():showQuestion();break
 case 'redo':showLesson(E.repeat(idx),true);break
 case 'fixround':start(E.lesson(idx).missed,'本轮错题重练');break
-case 'quit':render();break
+case 'quit':if(run&&!run.inline&&run.i<run.list.length&&(run.answered||run.i>0)&&!confirm('这一轮还没做完。现在结束的话，这次做到一半的进度不会保留。'))break;render();break
 case 'again':start(run.missed,'错题重练',run.d);break
 case 'finish':if(!E.state().days.includes(n))E.toggleDay(n);location.hash='plan';render();break
 case 'tick':E.toggleDay(n);planner(false);break
@@ -251,10 +267,10 @@ case 'retry':start([q],'错题重练');break
 case 'side':side=n;freshDeck();cards(false);break
 case 'dir':dir=n;freshDeck();cards(false);break
 case 'turn':if(deckQueue.length){flipped=!flipped;cards(false)}break
-case 'again-card':if(flipped&&deckQueue.length){deckQueue.push(deckQueue.shift());deckAgain++;flipped=false;cards(false)}break
-case 'know-card':if(flipped&&deckQueue.length){deckQueue.shift();deckSeen++;flipped=false;if(!deckQueue.length)deckDone=true;cards(false)}break
+case 'again-card':if(flipped&&deckQueue.length){againIds.add(deckQueue[0]);deckQueue.push(deckQueue.shift());deckAgain++;flipped=false;cards(false)}break
+case 'know-card':if(flipped&&deckQueue.length){againIds.delete(deckQueue[0]);deckQueue.shift();deckSeen++;flipped=false;if(!deckQueue.length)deckDone=true;cards(false)}break
 case 'deck-restart':freshDeck();cards(false);break
-case 'spelling':start(E.shuffle(E.wordSet(wu,side)).slice(0,10),'单词拼写');break
+case 'spelling':start(spellingList(),'单词拼写');break
 case 'hear':speakEnglish(q&&q.en);break
 case 'settings':location.hash='account';break
 case 'export':downloadStudy(E.state());break

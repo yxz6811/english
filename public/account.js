@@ -28,7 +28,7 @@ const AuthUI=(()=>{
     form.reset()
     if(res.code){
      codeShown=true
-     box.innerHTML='<h2 id="account-title">请保存你的恢复码</h2><p>账号为 <b>'+safe(data.name)+'</b>。恢复码只显示一次，重设密码后会换新。请和用户名一起妥善保管，不要发给别人。</p><code>'+safe(res.code)+'</code><p>如果密码和恢复码都丢失，将无法找回账号。</p><div class="actions">'+act('copy-code','复制恢复码','btn soft')+act('ack','我已保存')+'</div>'
+     box.innerHTML='<h2 id="account-title">请保存你的恢复码</h2><p>账号为 <b>'+safe(data.name)+'</b>。恢复码只显示一次，重设密码后会换新。请和用户名一起妥善保管，不要发给别人。</p><code data-name="'+safe(data.name)+'">'+safe(res.code)+'</code><p>如果密码和恢复码都丢失，将无法找回账号。可以下载一份文本，和密码分开保存。</p><div class="actions">'+act('copy-code','复制恢复码','btn soft')+act('save-code','下载恢复码','btn soft')+act('ack','我已保存')+'</div>'
     }else enter()
    }catch(error){err.textContent=error.message;submit.disabled=false}
    finally{busy=false}
@@ -49,6 +49,21 @@ const AuthUI=(()=>{
   try{await request('logout',{});StudySync.signingOut();location.replace(location.pathname+'?logout=1#home')}
   catch(e){toast(e.message)}finally{busy=false}
  }
+ /**
+  * 把只显示一次的用户名和恢复码下载成文本文件。
+  * @param {string} name
+  * @param {string} code
+  */
+ function saveRecovery(name,code){
+  const text='拾词英语恢复码\n用户名：'+name+'\n恢复码：'+code+'\n\n请和密码分开保存。恢复码只显示这一次，丢失后无法找回账号。\n'
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}))
+  a.download='拾词英语-恢复码.txt'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
  box.addEventListener('cancel',e=>{if(busy||codeShown)e.preventDefault()})
  box.addEventListener('click',async e=>{
   const btn=e.target.closest('button[data-a]');if(!btn||busy)return
@@ -59,6 +74,10 @@ const AuthUI=(()=>{
   else if(cmd==='copy-code'){
    try{await navigator.clipboard.writeText(box.querySelector('code').textContent);btn.textContent='已复制'}
    catch{btn.textContent='请手动复制上面的恢复码'}
+  }else if(cmd==='save-code'){
+   const codeEl=box.querySelector('code')
+   saveRecovery(codeEl.dataset.name||'',codeEl.textContent)
+   btn.textContent='已下载'
   }else show(cmd,box.querySelector('input[name=name]')?.value||'')
  })
  return {show,signOut}
