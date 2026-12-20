@@ -1,5 +1,14 @@
 const AuthUI=(()=>{
  const box=document.querySelector('#auth')
+ // The login redirects immediately. Carry only a one-use flag across that navigation.
+ const loginFlag='shici.login.success'
+ function reportLogin(welcome){
+  try{
+   const pending=sessionStorage.getItem(loginFlag)
+   sessionStorage.removeItem(loginFlag)
+   if(pending==='1'&&welcome&&StudySync.user)trackStudy('login_success')
+  }catch{}
+ }
  let busy=false,codeShown=false
  function show(mode,name=''){
   if(busy||codeShown)return
@@ -25,6 +34,10 @@ const AuthUI=(()=>{
    busy=true;err.textContent='正在处理…';submit.disabled=true
    try{
     const res=await request(mode,data)
+    if(signup)trackStudy('register_success')
+    if(mode==='login'){
+     try{sessionStorage.setItem(loginFlag,'1')}catch{trackStudy('login_success')}
+    }
     form.reset()
     if(res.code){
      codeShown=true
@@ -80,5 +93,5 @@ const AuthUI=(()=>{
    btn.textContent='已下载'
   }else show(cmd,box.querySelector('input[name=name]')?.value||'')
  })
- return {show,signOut}
+ return {show,signOut,reportLogin}
 })()

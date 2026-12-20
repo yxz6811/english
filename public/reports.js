@@ -99,11 +99,11 @@ function report(scroll=true){
  const focus='<aside class="panel reportBox focus"><div class="sectionHead"><h2>优先复习</h2>'+link('wrong','错题本','link')+'</div>'+
  (r.weak.length?r.weak.map(w=>act('focus-topic:'+w.i,'<span><small>UNIT '+w.u+' · 错 '+w.miss+' 次</small><b>'+safe(w.name)+'</b></span><em>练 '+w.n+' 题</em>','weakrow')).join(''):'<div class="quiet">'+ico(s.err?'book':'target',38)+'<h3>'+(s.err?'还有 '+s.err+' 道错题':'暂无待复习知识点')+'</h3><p>'+(s.err?'可前往错题本，巩固拼写或摸底题。':'答错的知识点将按出错次数排列。')+'</p></div>')+
  (s.err?act('allMistakes','重练待复习错题','btn soft full'):act('mix','做 10 道综合题','btn soft full'))+'</aside>'
- const cells=[['累计答题',s.count,'次','答对 '+s.right+' 次'],['累计正确率',rate(s.count,s.right),'','已掌握 '+s.done+' / 64 个知识点'],['待复习',s.err,'题','已归档 '+r.cleared+' 道错题'],['累计练习',E.state().logs.length,'天','截至今天连续 '+r.streak+' 天']]
+ const cells=[['累计答题',s.count,'次','答对 '+s.right+' 次'],['累计正确率',rate(s.count,s.right),'','基础通过 '+s.done+' / 64 个知识点'],['待复习',s.err,'题','已归档 '+r.cleared+' 道错题'],['累计练习',E.state().logs.length,'天','截至今天连续 '+r.streak+' 天']]
  const summary='<div class="summaryGrid">'+cells.map(([l,v,u,h])=>'<div class="panel metricCell"><span>'+l+'</span><b>'+v+'<small>'+u+'</small></b><p>'+h+'</p></div>').join('')+'</div>'
  const rows=r.perUnit.map(u=>'<div class="unitRow"><span><small>U'+u.u+'</small> '+u.name+'</span><div class="unitRate">'+progress(u.ok,u.n||1)+'<b>'+rate(u.n,u.ok)+'</b></div><span>'+u.ok+' / '+u.n+'</span><span>'+u.done+' / 8</span>'+(u.err?act('focus-unit:'+u.u,u.err+' 题','link orange'):link('learn/'+(8*(u.u-1)),'学习','link'))+'</div>').join('')
- const unitTable='<section class="panel reportBox unitsTable"><h2>单元表现</h2><div class="unitRow colLabels"><span>单元</span><span>正确率</span><span>答对 / 总题次</span><span>掌握知识点</span><span>待复习</span></div>'+rows+'</section>'
- const categories=['语法','搭配','阅读','写作','拼写','摸底'].map(c=>{
+ const unitTable='<section class="panel reportBox unitsTable"><h2>单元表现</h2><div class="unitRow colLabels"><span>单元</span><span>正确率</span><span>答对 / 总题次</span><span>基础通过</span><span>待复习</span></div>'+rows+'</section>'
+ const categories=[...new Set(['语法','搭配','阅读','写作','拼写','摸底',...Object.keys(r.cats)])].map(c=>{
   const x=r.cats[c]||{n:0,ok:0};return '<div class="catrow"><div><b>'+c+'</b><span>'+rate(x.n,x.ok)+'</span></div>'+progress(x.ok,x.n||1)+'<small>答对 '+x.ok+' / '+x.n+' 次</small></div>'
  }).join('')
  const breakdown='<aside class="panel reportBox byType"><h2>分题型正确率</h2>'+categories+'</aside>'

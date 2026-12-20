@@ -5,6 +5,8 @@ function setup(data,read,write){
 const {topics,units,diag,plan}=data,words=[], all={}, empty=()=>({rec:{},days:[],last:0,logs:[],lessons:{},activity:{}})
 const bank=(typeof module!=='undefined'?require('./bank.js'):makeBank)(topics)
 bank.forEach(pool=>pool.forEach(q=>all[q.id]=q))
+const exam=(typeof module!=='undefined'?require('./exam-data.js'):makeExam)()
+for(const item of exam.items)all[item.id]=item
 const size=10,rounds=6
 let s=empty()
 function validLessons(v){
@@ -48,8 +50,13 @@ function save(){write(s)}
 function restore(x){if(!valid(x))return false;s=x;save();return true}
 function rec(obj){return s.rec[typeof obj==='string'?obj:obj.id]||{total:0,hits:0,miss:0,streak:0,time:0,wrong:'',arch:false}}
 const normalize=x=>String(x).trim().toLowerCase().replace(/\s+/g,' ').replace(/[’‘]/g,"'")
-function check(q,a){let t=normalize(a),sol=normalize(q.opt[0]);return t===sol||({metre:'meter',humour:'humor',honour:'honor',organized:'organised','per cent':'percent'})[sol]===t}
-function record(q,answer){
+function check(q,a){
+ if(q.typed){
+  const clean=x=>normalize(x).replace(/[.?!。？！]+$/,'').trim().replace(/\s*,\s*/g,', ')
+  return q.accepted.some(v=>clean(v)===clean(a))
+ }
+ let t=normalize(a),sol=normalize(q.opt[0]);return t===sol||({metre:'meter',humour:'humor',honour:'honor',organized:'organised','per cent':'percent'})[sol]===t}
+function record(q,answer,defer=false){
 const correct=check(q,answer), r=rec(q);r.total++;r.time=Date.now()
 if(correct){r.hits++;r.streak++;if(r.miss&&r.streak>=2)r.arch=true}
 else{r.wrong=String(answer).slice(0,140);r.miss++;r.streak=0;r.arch=false}
@@ -58,7 +65,13 @@ let now=new Date(),d=now.toDateString();if(!s.logs.includes(d))s.logs.push(d)
 if(!s.activity)s.activity={}
 let today=studyDate(now),stats=s.activity[today]||(s.activity[today]={n:0,ok:0})
 stats.n++;if(correct)stats.ok++
-save();return correct}
+if(!defer)save();return correct}
+function submitExam(list,answers){
+ if(!list.length||answers.length!==list.length||!list.every((q,i)=>q===all[q.id]&&q.id.startsWith('x')&&typeof answers[i]==='string'))throw Error('invalid exam')
+ const results=list.map((q,i)=>record(q,answers[i]||'未作答',true))
+ save()
+ return results
+}
 // A random order across six rounds. Every round samples all ten contexts.
 // Within a round, cycle through all six variants. A new cycle never opens
 // with any of the ten IDs that closed the preceding one.
@@ -109,7 +122,7 @@ function mastered(q){
  return !!(r.arch||r.hits||row&&(row.round>1||row.answers.length===size))
 }
 function status(q){
- if(mastered(q))return '已掌握'
+ if(mastered(q))return '基础通过'
  const row=s.lessons&&s.lessons[topics.indexOf(q)]
  if(row&&row.answers.length>0&&row.answers.length<size)return '已答 '+row.answers.length+' / '+size
  return rec(q).miss||row&&(row.round>1||row.answers.length===size)?'待复习':''
@@ -132,6 +145,6 @@ if([20,27,29,30].includes(d)&&wrong().length)return wrong().slice(0,d===30?5:8)
 if(d===23)return shuffle(words).slice(0,10)
 if([21,22,24].includes(d))return shuffle(topics.filter(q=>q.cat===({21:'搭配',22:'阅读',24:'写作'})[d]))
 return mix(d===30?5:12)}
-return {topics,units,words,plan,diag,all,lesson,grade,repeat,status,rec,wrong,archive,toggleDay,record,mastered,shuffle,wordSet,forUnit,stats,next,mix,daily,valid,restore,state:()=>s,visit(i){if(s.last!==i){s.last=i;save()}}}
+return {topics,units,words,plan,diag,all,exam,submitExam,check,lesson,grade,repeat,status,rec,wrong,archive,toggleDay,record,mastered,shuffle,wordSet,forUnit,stats,next,mix,daily,valid,restore,state:()=>s,visit(i){if(s.last!==i){s.last=i;save()}}}
 }
 if(typeof module!='undefined')module.exports=setup

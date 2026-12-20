@@ -57,7 +57,11 @@ const StudySync=(()=>{
    suggest=!pending&&!rev&&!!g&&E.valid(g)&&!!(Object.keys(g.rec).length||g.days.length||Object.keys(g.lessons||{}).length)&&!localRead('shici.skip.'+user.account)
   }
   lastPoll=Date.now()
-  if(!portable&&new URL(location.href).searchParams.get('welcome')==='1')history.replaceState(null,'',location.pathname+'#chart')
+  if(!portable){
+   const welcome=new URL(location.href).searchParams.get('welcome')==='1'
+   if(welcome)history.replaceState(null,'',location.pathname+'#chart')
+   AuthUI.reportLogin(welcome)
+  }
   render()
   if(pending&&status==='saving')flush()
  }

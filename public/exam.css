@@ -1,0 +1,81 @@
+.examBanner,.examLesson,.paperBar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.examBanner{background:linear-gradient(105deg,#103f38,#116451);color:white;border-radius:19px;margin-top:18px;padding:20px 3.2%}
+.examBanner .meta{font-size:.72rem;letter-spacing:1.8px;color:#dbed80}
+.examBanner h2{margin:3px 0;color:white}
+.examBanner p{color:#d6eee4;font-size:.92rem}
+.examBanner .btn:not(.white){background:#deee91;color:#123e32}
+.examLesson{background:#eff8f5;padding:14px 16px;border-radius:14px;margin:18px 0}
+.examLesson details{margin:0;flex:1;min-width:170px}
+.examLesson .link{flex:none}
+.examIntro,.sheet,.examCard{padding:clamp(17px,3vw,29px)}
+.examIntro h2,.examCard h2,.sheet h2{margin:12px 0 5px}
+.examIntro p+p,.examGuide{font-size:.9rem;color:var(--muted);margin-top:12px}
+.examIntro .chips,.examPaper .chips{display:flex;flex-wrap:wrap;gap:7px}
+.examGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:20px 0}
+.examCard{display:flex;flex-direction:column;align-items:start;padding:21px}
+.examCard .meta{width:100%;font-size:.82rem}
+.examCard .meta span{font-size:1.12rem;color:var(--green);letter-spacing:1px}
+.examCard p{margin-bottom:18px;font-size:.94rem}
+.examCard .actions{margin-top:auto;gap:12px}
+.examCard .btn{padding:10px 17px}
+.examGuide .link,.material .link{display:inline-flex}
+.examPaper{max-width:810px;margin:auto}
+.sheet,.paperHeading{margin-top:18px}
+.sheet{overflow-wrap:anywhere}
+.paperHeading{color:var(--green);font-weight:700;letter-spacing:.04em;border-bottom:1px solid var(--line);padding-bottom:10px;margin-top:27px}
+.paperHeading:first-child{margin-top:0}
+.material{background:#f2f7f4;border-radius:14px;padding:18px;margin:15px 0;overflow-wrap:anywhere}
+.material [lang=en]{white-space:pre-line;line-height:1.83;font-size:1.09rem;color:#193933;margin-top:10px}
+.material audio{display:block;width:100%;margin:14px 0 4px}
+.material mark{background:#dceddf;color:#24493a;border-radius:6px}
+.material mark.current{background:#ffde89}
+.paperQ{padding:0;border:0;min-width:0;margin:24px 0 4px}
+.paperQ legend,.paperReview h3{font-size:1.06rem;font-weight:650;line-height:1.55;padding:0;margin:0 0 10px}
+.paperOpts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.paperOpts label,.essayCheck{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:46px}
+.paperOpts label{border:1px solid #d6e4df;padding:10px 12px;border-radius:12px;line-height:1.45}
+.paperOpts label:has(:checked){background:#e1f5eb;border-color:#13755d;color:#07523f}
+.paperOpts input,.essayCheck input{width:17px;height:17px;accent-color:var(--green);flex:none}
+.paperQ>input,.fillText input,.fillText select,#essay{display:block;border:1px solid #abc8bf;border-radius:9px;font:inherit;font-size:16px;background:white;color:var(--ink);min-width:0;padding:10px;width:100%;min-height:44px}
+.fillText label{white-space:nowrap;margin:0 3px}
+.fillText input,.fillText select{display:inline-block;width:9.3em;max-width:80%;margin:3px;vertical-align:middle}
+.fillText small{color:var(--green);font-weight:bold}
+.paperBar{position:sticky;bottom:12px;z-index:3;padding:10px 17px;margin-top:15px;box-shadow:0 4px 18px #14373318}
+.paperReview,.vocab{padding:16px 0;border-bottom:1px solid var(--line)}
+.paperReview .meta{margin-bottom:8px}
+.paperReview p,.sheet>.actions{margin-top:10px}
+#essay{resize:vertical;min-height:240px;margin:16px 0 9px;line-height:1.65}
+#draftState{color:var(--muted)}
+.vocab summary{font-size:1.04rem;line-height:1.6}
+.vocab h3{margin-top:10px}
+@media(max-width:1040px){.examGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ .paperBar{bottom:calc(75px + env(safe-area-inset-bottom));padding:8px 12px}
+ .examBanner{padding:16px 19px}
+ .examBanner .actions{margin:0}
+ .examGrid{gap:11px}
+ .examCard{padding:14px}
+ .examCard h2{font-size:1.08rem}
+ .examCard p{font-size:.85rem}
+ .paperOpts{grid-template-columns:1fr}
+ .material{padding:13px}
+ .material [lang=en]{font-size:1rem}
+ .examCard .actions{flex-wrap:wrap}
+ .examCard .meta{font-size:.77rem}
+ .examCard .meta span{font-size:.91rem}
+ .examPaper .chips .chip,.examIntro .chip{padding:10px 12px}
+ .paperQ legend{font-size:1rem}
+}
+@media(max-width:360px){.examGrid{grid-template-columns:1fr}.paperBar .btn{padding:8px 10px}}
+.examIntro details{margin-top:12px}
+.examIntro details p{margin-top:8px}
+.examCard .meta span{margin:0 auto 0 0;font-weight:750}
+.examCard h2{margin-top:17px}
+.sheet>.link{margin-top:18px}
+@media(max-width:760px){
+ .examIntro .chips,.examPaper .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .examIntro .chip,.examPaper .chip{text-align:center;justify-content:center;padding:9px 5px}
+ .examIntro{padding:13px}
+ .examGrid{margin-top:12px}
+ .paperQ,.fillText input,.fillText select{scroll-margin-bottom:165px}
+}

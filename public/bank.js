@@ -499,7 +499,7 @@ for(let j=0;j<60;j++){
  if(z%3===1)read(62,a+': You should '+good+'. Don’t '+bad+'.','Which problem does this advice fit?',[issue,...others(tips,0)],'正面建议是 '+good+'，应避免 '+bad+'。两条线索一起指向 '+issue+'。')
  if(z%3===2)read(62,intro+'\n'+b+': Try to '+good+'. Don’t '+bad+'.','What does '+b+' tell '+a+' NOT to do?',[bad,good,tips[(k+1)%10][1]],'题目中的 NOT 表示要找不该做的事。Don’t 后面是 '+bad+'。')
  let venue=events[k],event=polite[k],hour=2+k%4,info='at '+hour+' p.m. on '+day+' in '+venue
- if(z===3)write(63,'Dear '+a+', we would like to invite you to '+event+' '+info+'. ___\n补充一句要求答复的礼貌结尾。',['Could you let us know if you can come?','The event is exciting.','Thank you for inviting me.'],'let us know if you can come 请求收信人回复能否参加。第三项反而是被邀请人在致谢。')
+ if(z===3)write(63,'Dear '+a+', we would like to invite you to '+event+' '+info+'. ___\n补充一句要求答复的礼貌结尾。',['Could you let us know if you can come?','The event is exciting.','Thank you for inviting me.'],'let us know if you can come 请求收信人回复能否参加。Thank you for inviting me. 是被邀请人在致谢。')
  if(z===0)write(63,'Dear '+a+', we would like to invite you ___ '+event+' '+info+'.',['to','for','不填'],'invite sb to do 用来邀请某人做某事，动词 '+event.split(' ')[0]+' 前要补 to。')
  if(z===1||z===4)write(63,'邀请 '+a+' 参加活动（'+event+'），哪句同时写清几点、哪天、在哪里？',['We will meet '+info+'.','We will meet on '+day+' in '+venue+'.','We will meet at '+hour+' p.m. on '+day+'.'],'完整信息包括 '+day+'、'+hour+' p.m. 和 '+venue+'，其余选项缺少时刻或地点。')
  if(z===5)write(63,'Dear '+a+', would you like ___ '+event+' '+info+'? Please reply soon.',['to','for','不填'],'Would you like to do …? 是礼貌邀请，to 后直接跟动词原形 '+event.split(' ')[0]+'。')
