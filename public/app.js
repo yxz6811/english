@@ -81,6 +81,33 @@ function speakEnglish(text){
   setTimeout(ready,300)
  }
 }
+// Umami is deferred. Keep early events only until the script has loaded or failed.
+// A blocked script or rejected request must never interrupt a lesson or sign-in.
+let waitingForTracker=true
+document.addEventListener('DOMContentLoaded',()=>{waitingForTracker=false},{once:true})
+function trackStudy(name,data={}){
+ if(StudySync.portable)return
+ const send=()=>{
+  try{window.umami?.track?.(name,data)?.catch?.(()=>{})}catch{}
+ }
+ if(waitingForTracker)document.addEventListener('DOMContentLoaded',send,{once:true})
+ else send()
+}
+// Construct event data explicitly. Never pass the quiz, answers, account or form fields.
+function trackPractice(name,r,correct,answered=r.list.length){
+ const data={mode:r.mode,total:r.list.length}
+ const unit=r.list[0]?.u
+ if(unit&&r.list.every(q=>q.u===unit))data.unit=unit
+ if(r.inline)data.lesson=idx%8+1
+ if(correct!==undefined)Object.assign(data,{correct,answered})
+ trackStudy(name,data)
+}
+let deckStarted=false
+function startCards(){
+ if(deckStarted)return
+ deckStarted=true
+ trackStudy('flashcard_start',{unit:wu})
+}
 const DECK='shici.g8.deck',LAST='shici.g8.deck.last'
 let deckLive=false,deckAsk=false,deckBooted=false
 /**
@@ -104,6 +131,7 @@ function lastDeck(){
  * 按当前单元和分栏重新发一轮卡片。认识进度只在这一轮里有效。
  */
 function freshDeck(){
+ deckStarted=false
  deckQueue=E.wordSet(wu,side).map(w=>w.id)
  flipped=false;deckSeen=0;deckAgain=0;deckDone=!deckQueue.length
  againIds=new Set();deckAsk=false;deckLive=true
@@ -164,6 +192,7 @@ function latestUnfinished(){
  * @param {object} row
  */
 function loadDeck(row){
+ deckStarted=false
  deckQueue=row.q.slice()
  flipped=!!row.flipped
  deckSeen=row.seen
@@ -270,7 +299,7 @@ page('book','<div class="trail">'+link('book','知识点','link')+' / Unit '+q.u
 showLesson(E.lesson(i))
 }
 function showLesson(batch,scroll=false){
- run={...batch,i:batch.answers.length,inline:true,answered:batch.done}
+ run={...batch,mode:'lesson',i:batch.answers.length,inline:true,answered:batch.done}
  if(batch.done)$('#task').innerHTML=roundResult()
  else task()
  if(scroll)$('#task').scrollIntoView({block:'start'})
@@ -288,9 +317,9 @@ function roundResult(){
  const rule=held?'':'错题连续答对 2 次后，这一节才会显示基础通过。'
  return '<div class="roundresult"><div class="meta">第 '+round+' 轮完成</div><h2>答对 '+score+' / 10 题</h2><p>'+lead+rule+(count?'本组还有 '+(6-count)*10+' 道新题。':'这组 60 题已完成，下一轮将重新随机抽题。')+'</p><div class="actions">'+act('redo',ico('flip')+'再练一次')+(missed.length?act('fixround','重练本轮错题','btn soft'):'')+'</div><details class="roundreview"><summary>回看本轮 10 道题与讲解</summary>'+list.map((q,i)=>'<article><b class="'+(answers[i]?'red':'')+'">'+(i+1)+' · '+(answers[i]?'答错':'答对')+'</b><h3>'+safe(q.q)+'</h3>'+(answers[i]?'<p>你的选择　'+safe(q.opt[answers[i]])+'</p>':'')+'<p>正确答案　<strong>'+safe(q.opt[0])+'</strong></p><p>'+safe(q.exp)+'</p></article>').join('')+'</details></div>'
 }
-function start(list,title,d=0){
+function start(list,title,mode='review',d=0){
 if(!list.length){toast('暂时没有可练习的题目');return}
-run={list,i:0,score:0,answered:false,inline:false,title,d,missed:[]}
+run={list,i:0,score:0,answered:false,inline:false,title,mode,d,missed:[]}
 showQuestion()}
 function showQuestion(){
 let r=run
@@ -310,6 +339,8 @@ function answer(a){
 let r=run;if(!r||r.answered)return;const q=r.list[r.i];if(!a.trim()){toast('先输入你的答案');return}
 let ok=r.inline?E.grade(idx,r.i,a):E.record(q,a);if(ok===null){showLesson(E.lesson(idx));return}r.answered=true
 if(ok){r.score++;if(q.en){againIds.delete(q.id);saveDeck()}}else r.missed.push(q)
+if(r.i===0)trackPractice('practice_start',r)
+if(r.i+1===r.list.length)trackPractice('practice_complete',r,r.score)
 if(r.inline)$('#roundprogress').innerHTML=roundProgress()
 document.querySelectorAll('.choice').forEach((el,j)=>{el.disabled=true;if(r.opts[j]===q.opt[0])el.classList.add('yes');else if(r.opts[j]===a)el.classList.add('no')})
 document.querySelectorAll('#spell input,#spell button,[data-a="unsure"]').forEach(b=>b.disabled=true)
@@ -366,12 +397,22 @@ function planner(scroll=true){
 const st=E.stats()
 page('plan',head('30 天学习计划','每天 45 分钟，另有 15 分钟可以用来练校内题。页码对应课本印刷页。勾选是自己打卡，校内做完也可以勾。')+'<div class="panel planner"><div class="sectionHead"><h2>完成 '+st.days+' / 30 天</h2>'+act('daily:'+st.day,'练习第 '+st.day+' 天','btn soft')+'</div>'+progress(st.days,30)+plan.map(([name,v,u],i)=>{let d=i+1,on=E.state().days.includes(d);return '<div class="planrow '+(on?'checked':d===st.day?'now':'')+'">'+act('tick:'+d,on?ico('check'):'','box','aria-label="第'+d+'天打卡，自己勾选" aria-pressed="'+on+'" title="自己勾选即可，校内做完也可以打卡"')+'<div class="grow"><h3><span>DAY '+d+'</span>'+name+'</h3><p>'+v+'</p><div class="actions">'+(d===1?link('card/1/1','认词','link'):u?link('learn/'+((u-1)*8+(name.endsWith('A')?0:4)),'知识点','link')+link('card/'+u+'/'+(name.endsWith('A')?1:2),'词卡','link'):'')+act('daily:'+d,'开始练习','link')+'</div></div></div>'}).join('')+'</div>',scroll)}
 function route(){return (location.hash.slice(1)||'home').split('/')}
+let lastScreen
 function render(){run=null;const [id,a,b]=route()
 if(!E||StudySync.locked)return
+// Sync, filters and the active navigation item can redraw an existing screen.
+const topicIndex=Number(a)
+const screen=id==='learn'?'learn/'+topicIndex:id
+if(screen!==lastScreen){
+ lastScreen=screen
+ if(id==='learn'&&topics[topicIndex])trackStudy('lesson_start',{unit:topics[topicIndex].u,lesson:topicIndex%8+1})
+ if(id==='wrong')trackStudy('mistake_open')
+ if(id==='card')deckStarted=false
+}
 if(id==='exam')examHub(a,b)
 else if(id==='chart')report()
 else if(id==='account')accountPage()
-else if(id==='learn')learn(Number(a))
+else if(id==='learn')learn(topicIndex)
 else if(id==='book')library()
 else if(id==='wrong'){if(+a>=1&&+a<=8)selected=+a;mistakes()}
 else if(id==='plan')planner()
@@ -394,23 +435,28 @@ if(a&&a.getAttribute('href')===location.hash){e.preventDefault();render();return
 const btn=e.target.closest('button[data-a]');if(!btn)return
 const [cmd,x]=btn.dataset.a.split(':'),n=+x,q=E.all[x]
 switch(cmd){
-case 'spell-mix':start(E.shuffle(words).slice(0,10),'单词拼写');break
+case 'spell-mix':start(E.shuffle(words).slice(0,10),'单词拼写','spelling');break
 case 'paper':examStart(x);break
 case 'paper-back':if($('#paper')&&examValues($('#paper')).some(Boolean)&&!confirm('离开后未交卷的答案会丢失，确定返回吗？'))break;if(route()[2])location.hash='exam/'+examUnit();else render();break
 case 'exam-say':if(q)speakEnglish(q.opt[0]);break
 case 'paper-retry':examStart(x,examRun.list);break
 case 'paper-wrong':start(examRun.missed,'专项错题重练');break
 case 'register':case 'login':AuthUI.show(cmd);break
-case 'unit':start(E.forUnit(n),'Unit '+n+' 单元练习');break
-case 'mix':start(E.mix(),'综合练习');break
-case 'daily':if(n>=21&&n<=24){location.hash='exam/'+(n===24?8:1)+'/'+['cloze','read','listen','write'][n-21];break}start(E.daily(n),'第 '+n+' 天 · '+plan[n-1][0],n);break
+case 'unit':start(E.forUnit(n),'Unit '+n+' 单元练习','unit');break
+case 'mix':start(E.mix(),'综合练习','mix');break
+case 'daily':if(n>=21&&n<=24){location.hash='exam/'+(n===24?8:1)+'/'+['cloze','read','listen','write'][n-21];break}start(E.daily(n),'第 '+n+' 天 · '+plan[n-1][0],'daily',n);break
 case 'answer':answer(run.opts[n]);break
 case 'unsure':answer('暂时不会');break
 case 'next':if(!run.answered)return;if(run.inline){showLesson(E.lesson(idx),true);break}run.i++;run.i>=run.list.length?result():showQuestion();break
-case 'redo':showLesson(E.repeat(idx),true);break
+case 'redo':{
+ const done=E.lesson(idx).done
+ showLesson(E.repeat(idx),true)
+ if(done)trackPractice('practice_retry',run)
+ break
+}
 case 'fixround':start(E.lesson(idx).missed,'本轮错题重练');break
 case 'quit':if(run&&!run.inline&&run.i<run.list.length&&(run.answered||run.i>0)&&!confirm('这一轮还没做完。现在结束的话，这次做到一半的进度不会保留。'))break;render();break
-case 'again':start(run.missed,'错题重练',run.d);break
+case 'again':start(run.missed,'错题重练','review',run.d);break
 case 'finish':if(!E.state().days.includes(n))E.toggleDay(n);location.hash='plan';render();break
 case 'tick':E.toggleDay(n);planner(false);break
 case 'cat':cat=cats[n];library(false);break
@@ -421,12 +467,12 @@ case 'review':start(E.shuffle(E.wrong(arch,selected)),'错题重练');break
 case 'retry':start([q],'错题重练');break
 case 'side':if(n===side)break;saveDeck();side=n;offerOrStart();cards(false);break
 case 'dir':if(n===dir)break;saveDeck();dir=n;offerOrStart();cards(false);break
-case 'turn':if(!deckAsk&&deckQueue.length){flipped=!flipped;saveDeck();cards(false)}break
-case 'again-card':if(flipped&&deckQueue.length){againIds.add(deckQueue[0]);deckQueue.push(deckQueue.shift());deckAgain++;flipped=false;saveDeck();cards(false)}break
-case 'know-card':if(flipped&&deckQueue.length){againIds.delete(deckQueue[0]);deckQueue.shift();deckSeen++;flipped=false;if(!deckQueue.length)deckDone=true;saveDeck();cards(false)}break
+case 'turn':if(!deckAsk&&deckQueue.length){startCards();flipped=!flipped;saveDeck();cards(false)}break
+case 'again-card':if(flipped&&deckQueue.length){startCards();againIds.add(deckQueue[0]);deckQueue.push(deckQueue.shift());deckAgain++;flipped=false;saveDeck();cards(false)}break
+case 'know-card':if(flipped&&deckQueue.length){startCards();againIds.delete(deckQueue[0]);deckQueue.shift();deckSeen++;flipped=false;if(!deckQueue.length)deckDone=true;saveDeck();cards(false)}break
 case 'deck-resume':{const saved=readDecks()[deckKey(wu,side,dir)];if(saved&&validDeck(saved,wu,side))loadDeck(saved);else freshDeck();cards(false);break}
 case 'deck-restart':freshDeck();cards(false);break
-case 'spelling':start(spellingList(),'单词拼写');break
+case 'spelling':start(spellingList(),'单词拼写','spelling');break
 case 'hear':speakEnglish(q&&q.en);break
 case 'settings':location.hash='account';break
 case 'export':downloadStudy(E.state());break

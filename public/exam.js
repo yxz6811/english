@@ -83,7 +83,8 @@ function examDraw(k,u,old=[]){
 function examStart(k,old=[]){
  const list=examDraw(k,examUnit(),old)
  const [title,,tip]=examKinds[k]
- examRun={list,k,missed:[],submitted:false}
+ examRun={list,k,mode:k,missed:[],started:false,submitted:false}
+ if(old.length)trackPractice('practice_retry',examRun)
  let blocks=''
  list.forEach((q,i)=>{
    const prev=list[i-1]
@@ -103,7 +104,11 @@ function examStart(k,old=[]){
  const html='<div class="examPaper"><div class="sectionHead"><h2>'+title+'</h2>'+act('paper-back','返回专项','link')+'</div><p>'+tip+' 交卷前离开会丢失本轮答案。</p><form id="paper"><div class="panel sheet">'+blocks+'</div><div class="paperBar panel"><b id="answered">已答 0 / 10</b><button class="btn">交卷看解析</button></div></form></div>'
  page('exam',html)
  const form=$('#paper')
- form.addEventListener('input',()=>{$('#answered').textContent='已答 '+examValues(form).filter(Boolean).length+' / 10'})
+ form.addEventListener('input',()=>{
+   const count=examValues(form).filter(Boolean).length
+   if(count)startPaperPractice(examRun)
+   $('#answered').textContent='已答 '+count+' / '+list.length
+ })
  form.addEventListener('submit',ev=>{ev.preventDefault();examSubmit(form)})
 }
 function examField(q,i,inline){
@@ -117,6 +122,11 @@ function examValues(form){
  const data=new FormData(form)
  return examRun.list.map((q,i)=>String(data.get('a'+i)||'').trim())
 }
+function startPaperPractice(r){
+ if(r.started)return
+ r.started=true
+ trackPractice('practice_start',r)
+}
 function examSubmit(form){
  const r=examRun
  if(!r||r.submitted||StudySync.locked)return
@@ -125,6 +135,11 @@ function examSubmit(form){
  r.submitted=true
  const results=E.submitExam(r.list,answers)
  r.missed=r.list.filter((q,i)=>!results[i])
+ // Submitting a blank sheet saves all mistakes but isn't practice.
+ if(empty<r.list.length){
+   startPaperPractice(r)
+   trackPractice('practice_complete',r,r.list.length-r.missed.length,r.list.length-empty)
+ }
  const review=r.list.map((q,i)=>{
    const prev=r.list[i-1]
    const mat=!prev||q.title!==prev.title?examMaterial({...q,blank:-1},true):''
