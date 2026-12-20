@@ -38,8 +38,10 @@ function valid(raw){
  return right>=0&&wrong>=0
 }
 for(const q of topics.concat(diag))all[q.id]=q
+const notes=typeof wordNotes!=='undefined'?wordNotes:(typeof module!=='undefined'?require('./wordnotes.js'):{})
 for(let u=1;u<=8;u++)data.words[u].forEach(([en,zh],i)=>{
-let w={id:'w'+u+'_'+i,u,cat:'拼写',title:'单词拼写',q:zh,en,zh,opt:[en],exp:en+' 表示“'+zh+'”。'+(en.includes(' ')?'词组中间有空格。':'共 '+en.replace(/-/g,'').length+' 个字母。')+' 再看一遍拼写，遮住后默写一次。'}
+const note=notes[en]||{}
+let w={id:'w'+u+'_'+i,u,cat:'拼写',title:'单词拼写',q:zh,en,zh,ipa:note.ipa||'',pos:note.pos||'',ex:note.ex||'',exzh:note.exzh||'',opt:[en],exp:en+' 表示“'+zh+'”。'+(en.includes(' ')?'词组中间有空格。':'共 '+en.replace(/-/g,'').length+' 个字母。')+' 再看一遍拼写，遮住后默写一次。'}
 words.push(w);all[w.id]=w})
 try{const x=read(); if(valid(x))s=x}catch(e){}
 function save(){write(s)}

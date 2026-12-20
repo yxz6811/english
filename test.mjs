@@ -34,8 +34,9 @@ try{
  assert.equal((await call('register',a)).status,409)
  const me=await call('study',null,p.cookie)
  assert(me.signedIn&&me.name===a.name)
- const {setup,course}=Function('module',['content','bank','core'].map(f=>readFileSync(new URL('./public/'+f+'.js',import.meta.url),'utf8')).join('\n')+'\nreturn {setup,course}')()
+ const {setup,course}=Function('module',['content','wordnotes','bank','core'].map(f=>readFileSync(new URL('./public/'+f+'.js',import.meta.url),'utf8')).join('\n')+'\nreturn {setup,course}')()
  const engine=setup(course,()=>null,()=>{})
+ assert.equal(engine.all.w1_0.ipa,'/ˈeɪnʃənt/')
  const batch=engine.lesson(8)
  for(let i=0;i<10;i++)engine.grade(8,i,batch.list[i].opt[i%2])
  const data={state:engine.state(),mutation:randomUUID(),rev:0}

@@ -81,12 +81,138 @@ function speakEnglish(text){
   setTimeout(ready,300)
  }
 }
+const DECK='shici.g8.deck',LAST='shici.g8.deck.last'
+let deckLive=false,deckAsk=false,deckBooted=false
+/**
+ * 记下当前正在看的单元、分栏和方向。
+ */
+function rememberDeck(){
+ try{localStorage.setItem(LAST,deckKey(wu,side,dir))}catch{}
+}
+/**
+ * 读出上次看的单词卡组合。
+ * @returns {{wu:number,side:number,dir:number}|null}
+ */
+function lastDeck(){
+ try{
+  const [u,s,d]=String(localStorage.getItem(LAST)||'').split(':').map(Number)
+  if(u>=1&&u<=8&&s>=0&&s<=2&&(d===0||d===1))return {wu:u,side:s,dir:d}
+ }catch{}
+ return null
+}
 /**
  * 按当前单元和分栏重新发一轮卡片。认识进度只在这一轮里有效。
  */
 function freshDeck(){
  deckQueue=E.wordSet(wu,side).map(w=>w.id)
  flipped=false;deckSeen=0;deckAgain=0;deckDone=!deckQueue.length
+ againIds=new Set();deckAsk=false;deckLive=true
+ saveDeck()
+}
+/**
+ * 读出本机保存的各轮单词卡。
+ * @returns {Record<string, object>}
+ */
+function readDecks(){
+ try{const x=JSON.parse(localStorage.getItem(DECK)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}
+}
+/**
+ * 这一轮的保存键：单元、分栏、方向。
+ * @param {number} u
+ * @param {number} s
+ * @param {number} d
+ * @returns {string}
+ */
+function deckKey(u,s,d){return u+':'+s+':'+d}
+/**
+ * 保存的牌是否仍属于当前这一组词。
+ * @param {object} row
+ * @param {number} u
+ * @param {number} s
+ * @returns {boolean}
+ */
+function validDeck(row,u,s){
+ const ids=new Set(E.wordSet(u,s).map(w=>w.id))
+ if(!row||!Array.isArray(row.q)||row.q.length>2000||!Number.isInteger(row.seen)||row.seen<0||!Number.isInteger(row.again)||row.again<0||typeof row.done!=='boolean')return false
+ if(row.done?row.q.length!==0:!row.q.length)return false
+ return row.q.every(id=>ids.has(id))
+}
+/**
+ * 把当前这一轮写到本机。询问恢复时不覆盖。
+ */
+function saveDeck(){
+ if(!deckLive||deckAsk||!E)return
+ const all=readDecks()
+ all[deckKey(wu,side,dir)]={q:deckQueue,flipped,seen:deckSeen,again:deckAgain,done:deckDone,ids:[...againIds],at:Date.now()}
+ try{localStorage.setItem(DECK,JSON.stringify(all));rememberDeck()}catch{}
+}
+/**
+ * 找出最近一次还没背完的组合。
+ * @returns {{wu:number,side:number,dir:number}|null}
+ */
+function latestUnfinished(){
+ let best=null
+ for(const [key,row] of Object.entries(readDecks())){
+  const [u,s,d]=key.split(':').map(Number)
+  if(!(u>=1&&u<=8)||!(s>=0&&s<=2)||!(d===0||d===1)||!row||row.done||!validDeck(row,u,s)||!row.q.length)continue
+  if(!best||(row.at||0)>best.at)best={wu:u,side:s,dir:d,at:row.at||0}
+ }
+ return best
+}
+/**
+ * 把保存的一轮放回内存。
+ * @param {object} row
+ */
+function loadDeck(row){
+ deckQueue=row.q.slice()
+ flipped=!!row.flipped
+ deckSeen=row.seen
+ deckAgain=row.again
+ deckDone=!!row.done
+ againIds=new Set((row.ids||[]).filter(id=>E.all[id]&&E.all[id].en))
+ deckAsk=false
+ deckLive=true
+}
+/**
+ * 有未完成的一轮就先询问，否则开始新的一轮。背完的一轮直接回到结束页。
+ */
+function offerOrStart(){
+ rememberDeck()
+ const saved=readDecks()[deckKey(wu,side,dir)]
+ if(saved&&validDeck(saved,wu,side)&&saved.done){loadDeck(saved);return}
+ if(saved&&validDeck(saved,wu,side)&&saved.q.length){
+  deckAsk=true;deckLive=false;deckQueue=saved.q.slice();deckSeen=saved.seen;deckAgain=saved.again;flipped=false;deckDone=false
+  return
+ }
+ freshDeck()
+}
+/**
+ * 进入单词卡时决定继续、询问还是重开。
+ * @param {boolean} specified
+ * @param {string} a
+ * @param {string} b
+ */
+function enterCard(specified,a,b){
+ if(!deckBooted){
+  deckBooted=true
+  const last=lastDeck()
+  if(specified){
+   wu=+a;side=+b||0
+   if(last&&last.wu===wu&&last.side===side)dir=last.dir
+  }else if(last){wu=last.wu;side=last.side;dir=last.dir}
+  else{
+   const latest=latestUnfinished()
+   if(latest){wu=latest.wu;side=latest.side;dir=latest.dir}
+  }
+  offerOrStart()
+  return
+ }
+ if(!specified)return
+ const nextU=+a,nextSide=+b||0
+ if(nextU===wu&&nextSide===side)return
+ saveDeck()
+ wu=nextU;side=nextSide
+ offerOrStart()
 }
 /**
  * 拼写小测优先抽本轮点过「再看一次」的词，其余随机补满 10 个。
@@ -181,7 +307,7 @@ if(q.en)$('#word').focus({preventScroll:true})
 function answer(a){
 let r=run;if(!r||r.answered)return;const q=r.list[r.i];if(!a.trim()){toast('先输入你的答案');return}
 let ok=r.inline?E.grade(idx,r.i,a):E.record(q,a);if(ok===null){showLesson(E.lesson(idx));return}r.answered=true
-if(ok){r.score++;if(q.en)againIds.delete(q.id)}else r.missed.push(q)
+if(ok){r.score++;if(q.en){againIds.delete(q.id);saveDeck()}}else r.missed.push(q)
 if(r.inline)$('#roundprogress').innerHTML=roundProgress()
 document.querySelectorAll('.choice').forEach((el,j)=>{el.disabled=true;if(r.opts[j]===q.opt[0])el.classList.add('yes');else if(r.opts[j]===a)el.classList.add('no')})
 document.querySelectorAll('#spell input,#spell button,[data-a="unsure"]').forEach(b=>b.disabled=true)
@@ -199,21 +325,41 @@ function mistakes(scroll=true){
 let list=E.wrong(arch,selected)
 page('wrong',head(StudySync.user?'云端错题本':'错题本','做错的题自动收录，连续答对两次移到「已掌握」。也可以手动归类。',list.length?act('review',ico('flip')+'重练这组题'):'')+'<div class="tools">'+chips(['待复习 '+E.wrong(false,selected).length,'已掌握 '+E.wrong(true,selected).length],arch?1:0,'arch')+options(selected)+'</div>'+(list.length?'<div class="mistakes">'+list.map(q=>{const r=E.rec(q)
 return '<article class="panel error"><div class="meta">UNIT '+q.u+' · '+q.title+'<span>错 '+r.miss+' 次 · 连对 '+Math.min(2,r.streak)+' / 2</span></div><h3>'+q.q+'</h3><p>上次错答　<span class="red">'+safe(r.wrong)+'</span></p><details><summary>查看答案与讲解</summary><p><b>'+q.opt[0]+'</b>　'+q.exp+'</p></details><div class="footactions">'+act('archive:'+q.id,arch?'移回待复习':'标记已掌握','link')+(q.id[0]==='t'||q.topic!=null?link('learn/'+(q.topic!=null?q.topic:topics.indexOf(q)),'复习知识点','link'):'')+act('retry:'+q.id,'重做','btn soft')+'</div></article>'}).join('')+'</div>':empty(arch?'还没有已掌握的错题':'这里暂时没有错题',selected?'可以切换单元查看其他错题。':'去做几道题，答错后会自动记录答案和解析。',act('mix','综合练习'))),scroll)}
+/**
+ * 操作按钮若被底栏挡住，就滚到可见位置。
+ */
+function revealStudybar(){
+ const bar=$('.studybar')
+ if(!bar)return
+ const nav=document.querySelector('nav')
+ const limit=(nav&&getComputedStyle(nav).position==='fixed'?nav.getBoundingClientRect().top:innerHeight)-8
+ const box=bar.getBoundingClientRect()
+ if(box.bottom>limit||box.top<0)bar.scrollIntoView({block:'end'})
+}
 function cards(scroll=true){
-if(!deckQueue.length&&!deckDone)freshDeck()
+if(!deckAsk&&!deckQueue.length&&!deckDone)freshDeck()
 const pool=E.wordSet(wu,side),spell=act('spelling',ico('pencil')+'拼写小测')
 const tools='<div class="tools">'+options(wu,true)+chips(['全单元','A 栏','B 栏'],side,'side')+chips(['英→中','中→英'],dir,'dir')+'</div>'
 const intro=head('单词卡','本组 '+pool.length+' 个词，拼写已掌握 '+pool.filter(E.mastered).length+' 个。一次一张，看过不算掌握。',spell)
+if(deckAsk){
+ const sideName=['全单元','A 栏','B 栏'][side],dirName=dir?'中→英':'英→中'
+ page('card',intro+tools+'<div class="deck"><div class="panel flash flipped"><div class="meta">上次没背完</div><strong class="rounddone">还剩 '+deckQueue.length+' 张</strong><span class="meaning">Unit '+wu+' · '+sideName+' · '+dirName+'。接着背，或从头开始。</span></div><div class="studybar">'+act('deck-resume','接着背')+act('deck-restart','从头开始','btn soft')+'</div></div>',scroll)
+ revealStudybar()
+ return
+}
 if(!deckQueue.length){
  const title=deckSeen?deckSeen+' 张都认识了':'这一组没有单词'
  const note=deckSeen?(deckAgain?'点过「再看一次」的词会优先出现在拼写小测里。':'一遍就都认识了。要确认会不会写，再做拼写小测。'):'换一个单元再试。'
  page('card',intro+tools+'<div class="deck"><div class="panel flash flipped"><div class="meta">本轮结束</div><strong class="rounddone">'+title+'</strong><span class="meaning">'+note+'</span></div><div class="studybar">'+act('deck-restart','再来一轮')+act('spelling','拼写小测','btn soft')+'</div></div>',scroll)
+ revealStudybar()
  return
 }
 const w=E.all[deckQueue[0]],zhFirst=dir===1
 const front=zhFirst?w.zh:w.en,back=zhFirst?w.en:w.zh
 const label=flipped?(zhFirst?'英文':'中文'):(zhFirst?'中文':'英文')
-page('card',intro+tools+'<div class="deck">'+act('turn','<div class="meta">UNIT '+w.u+'<span>还剩 '+deckQueue.length+'</span></div><em class="kickerface">'+label+'</em><strong>'+safe(flipped?back:front)+'</strong><small>'+(flipped?'点卡片可翻回正面':'先想一想，再点卡片')+'</small>','panel flash '+(flipped?'flipped':''))+'<div class="studybar">'+act('hear:'+w.id,ico('sound',21)+' 发音','btn soft')+(flipped?act('again-card','再看一次','btn white')+act('know-card','认识'):'')+'</div></div>',scroll)}
+const detail=flipped&&(w.ipa||w.pos||w.ex)?'<span class="wordnote">'+safe([w.pos,w.ipa].filter(Boolean).join('　'))+'</span>'+(w.ex?'<span class="example">'+safe(w.ex)+'</span>':'')+(w.exzh?'<span class="examplezh">'+safe(w.exzh)+'</span>':''):''
+page('card',intro+tools+'<div class="deck">'+act('turn','<div class="meta">UNIT '+w.u+'<span>还剩 '+deckQueue.length+'</span></div><em class="kickerface">'+label+'</em><strong>'+safe(flipped?back:front)+'</strong>'+detail+'<small>'+(flipped?'点卡片可翻回正面':'先想一想，再点卡片')+'</small>','panel flash '+(flipped?'flipped':''))+'<div class="studybar">'+act('hear:'+w.id,ico('sound',21)+' 发音','btn soft')+(flipped?act('again-card','再看一次','btn white')+act('know-card','认识'):'')+'</div></div>',scroll)
+revealStudybar()}
 function planner(scroll=true){
 const st=E.stats()
 page('plan',head('30 天学习计划','每天 45 分钟，另有 15 分钟可以用来练校内题。页码对应课本印刷页。勾选是自己打卡，校内做完也可以勾。')+'<div class="panel planner"><div class="sectionHead"><h2>完成 '+st.days+' / 30 天</h2>'+act('daily:'+st.day,'练习第 '+st.day+' 天','btn soft')+'</div>'+progress(st.days,30)+plan.map(([name,v,u],i)=>{let d=i+1,on=E.state().days.includes(d);return '<div class="planrow '+(on?'checked':d===st.day?'now':'')+'">'+act('tick:'+d,on?ico('check'):'','box','aria-label="第'+d+'天打卡，自己勾选" aria-pressed="'+on+'" title="自己勾选即可，校内做完也可以打卡"')+'<div class="grow"><h3><span>DAY '+d+'</span>'+name+'</h3><p>'+v+'</p><div class="actions">'+(d===1?link('card/1/1','认词','link'):u?link('learn/'+((u-1)*8+(name.endsWith('A')?0:4)),'知识点','link')+link('card/'+u+'/'+(name.endsWith('A')?1:2),'词卡','link'):'')+act('daily:'+d,'开始练习','link')+'</div></div></div>'}).join('')+'</div>',scroll)}
@@ -226,12 +372,12 @@ else if(id==='learn')learn(Number(a))
 else if(id==='book')library()
 else if(id==='wrong'){if(+a>=1&&+a<=8)selected=+a;mistakes()}
 else if(id==='plan')planner()
-else if(id==='card'){const specified=+a>=1&&+a<=8,nextU=specified?+a:wu,nextSide=specified?(+b||0):side;if(nextU!==wu||nextSide!==side||(!deckQueue.length&&!deckDone)){wu=nextU;side=nextSide;freshDeck()}cards()}
+else if(id==='card'){enterCard(+a>=1&&+a<=8,a,b);cards()}
 else home()}
 window.addEventListener('hashchange',()=>{selected=0;cat='全部';term='';arch=false;render()})
 document.addEventListener('input',e=>{if(e.target.id==='find'){term=e.target.value;$('#results').innerHTML=listMarkup()}})
 document.addEventListener('change',async e=>{
-if(e.target.id==='unit'){let n=+e.target.value;if(route()[0]==='card'){wu=n;freshDeck();cards(false)}else{selected=n;route()[0]==='wrong'?mistakes(false):library(false)}}
+if(e.target.id==='unit'){let n=+e.target.value;if(route()[0]==='card'){saveDeck();wu=n;offerOrStart();cards(false)}else{selected=n;route()[0]==='wrong'?mistakes(false):library(false)}}
 if(e.target.id==='import'){let file=e.target.files[0];e.target.value='';await importStudy(file)}
 })
 document.addEventListener('submit',e=>{if(e.target.id==='spell'){e.preventDefault();answer($('#word').value)}})
@@ -264,11 +410,12 @@ case 'arch':arch=!!n;mistakes(false);break
 case 'archive':E.archive(q);mistakes(false);break
 case 'review':start(E.shuffle(E.wrong(arch,selected)),'错题重练');break
 case 'retry':start([q],'错题重练');break
-case 'side':side=n;freshDeck();cards(false);break
-case 'dir':dir=n;freshDeck();cards(false);break
-case 'turn':if(deckQueue.length){flipped=!flipped;cards(false)}break
-case 'again-card':if(flipped&&deckQueue.length){againIds.add(deckQueue[0]);deckQueue.push(deckQueue.shift());deckAgain++;flipped=false;cards(false)}break
-case 'know-card':if(flipped&&deckQueue.length){againIds.delete(deckQueue[0]);deckQueue.shift();deckSeen++;flipped=false;if(!deckQueue.length)deckDone=true;cards(false)}break
+case 'side':if(n===side)break;saveDeck();side=n;offerOrStart();cards(false);break
+case 'dir':if(n===dir)break;saveDeck();dir=n;offerOrStart();cards(false);break
+case 'turn':if(!deckAsk&&deckQueue.length){flipped=!flipped;saveDeck();cards(false)}break
+case 'again-card':if(flipped&&deckQueue.length){againIds.add(deckQueue[0]);deckQueue.push(deckQueue.shift());deckAgain++;flipped=false;saveDeck();cards(false)}break
+case 'know-card':if(flipped&&deckQueue.length){againIds.delete(deckQueue[0]);deckQueue.shift();deckSeen++;flipped=false;if(!deckQueue.length)deckDone=true;saveDeck();cards(false)}break
+case 'deck-resume':{const saved=readDecks()[deckKey(wu,side,dir)];if(saved&&validDeck(saved,wu,side))loadDeck(saved);else freshDeck();cards(false);break}
 case 'deck-restart':freshDeck();cards(false);break
 case 'spelling':start(spellingList(),'单词拼写');break
 case 'hear':speakEnglish(q&&q.en);break
@@ -287,4 +434,5 @@ case 'focus-topic':start(E.wrong().filter(t=>t.topic===n||t.id==='t'+n),'薄弱�
 case 'retry-init':location.reload();break
 }})
 if(window.speechSynthesis)speechSynthesis.getVoices()
+window.addEventListener('pagehide',saveDeck)
 StudySync.start()
