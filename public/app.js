@@ -249,8 +249,9 @@ function home(){
 let st=E.stats(),q=E.next(),u=q.u,unit=units[u-1],day=st.day,v=plan[day-1]
 let body='<section class="hero"><div><p class="edition">人教版 · 八年级上册</p><div class="kicker"><span>UNIT '+u+'</span>'+unit[1]+'</div><h1>'+unit[0]+'</h1><p>'+unit[2]+'</p><div class="actions">'+link('learn/'+topics.indexOf(q),ico('play')+(st.done===64?'复习知识点':st.count?'继续学习':'开始学习'))+act('unit:'+u,ico('pencil')+'单元练习','btn white')+'</div></div></section>'
 let cards=units.map(([en,nc,g],i)=>{let a=E.forUnit(i+1).filter(E.mastered).length;return link('learn/'+(topics.findIndex(t=>t.u===i+1&&!E.mastered(t))>=0?topics.findIndex(t=>t.u===i+1&&!E.mastered(t)):i*8),unitIcon(i+1)+'<div class="grow"><div class="meta">UNIT '+(i+1)+'<span>'+a+' / 8</span></div><h3>'+nc+'</h3>'+progress(a,8)+'</div>','course panel')}).join('')
+body+=examBanner(u)
 body+='<div class="homegrid"><section>'+subhead('单元课程',link('book',ico('book',17)+'全部知识点','link'))+'<div class="unitgrid">'+cards+'</div></section><aside>'+subhead('学习进度',link('chart',ico('chart',17)+' 查看统计','link'))+
-'<div class="panel tracker"><div class="ring" style="--percent:'+st.done*100/64+'%"><div><b>'+Math.round(st.done*100/64)+'%</b><small>已掌握</small></div></div><div class="metrics"><div>知识点<b>'+st.done+' <small>/ 64</small></b></div><div>拼写已掌握<b>'+st.words+' <small>/ 325</small></b></div><div>待复习错题<b class="orange">'+st.err+' <small>题</small></b></div></div></div>'+
+'<div class="panel tracker"><div class="ring" style="--percent:'+st.done*100/64+'%"><div><b>'+Math.round(st.done*100/64)+'%</b><small>基础通过</small></div></div><div class="metrics"><div>知识点<b>'+st.done+' <small>/ 64</small></b></div><div>拼写已掌握<b>'+st.words+' <small>/ 325</small></b></div><div>待复习错题<b class="orange">'+st.err+' <small>题</small></b></div></div></div>'+
 '<div class="panel today"><div class="daytop">'+ico('plan')+' 今日计划<span>DAY '+day+' / 30</span></div><h3>'+(st.days===30?'30 天已打卡':v[0])+'</h3><p>'+v[1]+'</p>'+act('daily:'+day,st.days===30?'复习练习':day===1?'开始摸底测验':'开始今日练习','btn soft full')+'</div></aside></div>'
 page('home',body)}
 const options=(u,noAll=false)=>'<div class="select"><select id="unit" aria-label="单元">'+(noAll?'':'<option value="0">全部单元</option>')+units.map((x,i)=>'<option value="'+(i+1)+'" '+(u===i+1?'selected':'')+'>Unit '+(i+1)+' · '+x[1]+'</option>').join('')+'</select></div>'
@@ -259,13 +260,13 @@ const cats=['全部','语法','搭配','阅读','写作']
 function listMarkup(){
 let filtered=topics.filter(q=>(!selected||q.u===selected)&&(cat==='全部'||cat===q.cat)&&[q.title,q.rule,q.q,q.eg,q.ans].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
 return filtered.length?'<div class="library">'+filtered.map(q=>link('learn/'+topics.indexOf(q),'<div class="meta">UNIT '+q.u+'　·　'+q.cat+'　·　p.'+q.p+'<span>'+(E.status(q))+'</span></div><h3>'+q.title+'</h3><p>'+q.eg+'</p>','panel topic')).join('')+'</div>':empty('没有匹配的知识点','试试搜索“过去时”“if”或“比较级”。',act('resetfilter','显示全部'))}
-function library(scroll=true){page('book',head('知识点','8 个单元 · 64 节，每节 60 道随堂题，每轮随机抽 10 道。有错题时显示待复习，连续答对 2 次后改为已掌握。',act('mix',ico('pencil')+'综合练习'))+'<div class="tools">'+options(selected)+'<label class="search">'+ico('search')+'<input type="search" id="find" value="'+safe(term)+'" placeholder="搜索知识点、短语或例句"></label>'+chips(cats,cat,'cat')+'</div><div id="results">'+listMarkup()+'</div>',scroll)}
+function library(scroll=true){page('book',head('知识点','8 个单元 · 64 节，每节 60 道随堂题，每轮随机抽 10 道。有错题时显示待复习，清掉错题后显示基础通过。专项单独统计。',link('exam','期末专项','btn soft')+act('mix',ico('pencil')+'综合练习'))+'<div class="tools">'+options(selected)+'<label class="search">'+ico('search')+'<input type="search" id="find" value="'+safe(term)+'" placeholder="搜索知识点、短语或例句"></label>'+chips(cats,cat,'cat')+'</div><div id="results">'+listMarkup()+'</div>',scroll)}
 function learn(i){
 let q=topics[i];if(!q)return home()
 idx=i;E.visit(i);let unit=units[q.u-1],done=E.mastered(q)
 let menu='<aside class="panel menu">'+unitIcon(q.u)+'<h2>Unit '+q.u+' · '+unit[1]+'</h2>'+E.forUnit(q.u).map((t,k)=>link('learn/'+topics.indexOf(t),'<span>'+(E.mastered(t)?ico('check',16):k+1)+'</span>'+t.title,t===q?'current':'')).join('')+act('unit:'+q.u,'全单元练习','btn soft full')+'</aside>'
 const jump='<div class="lessonjump">'+(i>0?link('learn/'+(i-1),'上一节','link'):'<span></span>')+(i<63?link('learn/'+(i+1),i%8===7?'下一单元':'下一节','link'):'<span></span>')+'</div>'
-page('book','<div class="trail">'+link('book','知识点','link')+' / Unit '+q.u+' / '+q.cat+' · p.'+q.p+'</div><div class="lesson">'+menu+'<section class="panel detail">'+jump+'<div class="meta">UNIT '+q.u+'　·　'+unit[0]+'<span>'+(done?'已掌握':'第 '+(i%8+1)+' / 8 节')+'</span></div><h1>'+q.title+'</h1><p class="rule">'+q.rule+'</p><div class="worked"><small>例题</small><h3>'+q.eg+'</h3><details><summary>查看答案与讲解</summary><p><b>'+q.ans+'</b></p>'+q.why+'</details></div><div id="task"></div><div class="footactions">'+(i>0?link('learn/'+(i-1),'上一节','link'):link('book','全部知识点','link'))+(i<63?link('learn/'+(i+1),i%8===7?'下一单元':'下一节','btn'):link('home','回到首页'))+'</div></section></div>')
+page('book','<div class="trail">'+link('book','知识点','link')+' / Unit '+q.u+' / '+q.cat+' · p.'+q.p+'</div><div class="lesson">'+menu+'<section class="panel detail">'+jump+'<div class="meta">UNIT '+q.u+'　·　'+unit[0]+'<span>'+(done?'基础通过':'第 '+(i%8+1)+' / 8 节')+'</span></div><h1>'+q.title+'</h1><p class="rule">'+q.rule+'</p><div class="worked"><small>例题</small><h3>'+q.eg+'</h3><details><summary>查看答案与讲解</summary><p><b>'+q.ans+'</b></p>'+q.why+'</details></div>'+examLesson(q,i)+'<div id="task"></div><div class="footactions">'+(i>0?link('learn/'+(i-1),'上一节','link'):link('book','全部知识点','link'))+(i<63?link('learn/'+(i+1),i%8===7?'下一单元':'下一节','btn'):link('home','回到首页'))+'</div></section></div>')
 showLesson(E.lesson(i))
 }
 function showLesson(batch,scroll=false){
@@ -283,8 +284,8 @@ function roundResult(){
  const {round,score,list,answers,missed}=E.lesson(idx)
  const count=round%6
  const held=E.mastered(topics[idx])
- const lead=missed.length?'本轮错题已收录到错题本。':held?'这 10 题都对了，这一节已记为已掌握。':'这 10 题都对了。前面还有没消掉的错题。'
- const rule=held?'':'错题连续答对 2 次后，这一节才会变成已掌握。'
+ const lead=missed.length?'本轮错题已收录到错题本。':held?'这 10 题都对了，这一节基础通过，可再做期末专项。':'这 10 题都对了。前面还有没消掉的错题。'
+ const rule=held?'':'错题连续答对 2 次后，这一节才会显示基础通过。'
  return '<div class="roundresult"><div class="meta">第 '+round+' 轮完成</div><h2>答对 '+score+' / 10 题</h2><p>'+lead+rule+(count?'本组还有 '+(6-count)*10+' 道新题。':'这组 60 题已完成，下一轮将重新随机抽题。')+'</p><div class="actions">'+act('redo',ico('flip')+'再练一次')+(missed.length?act('fixround','重练本轮错题','btn soft'):'')+'</div><details class="roundreview"><summary>回看本轮 10 道题与讲解</summary>'+list.map((q,i)=>'<article><b class="'+(answers[i]?'red':'')+'">'+(i+1)+' · '+(answers[i]?'答错':'答对')+'</b><h3>'+safe(q.q)+'</h3>'+(answers[i]?'<p>你的选择　'+safe(q.opt[answers[i]])+'</p>':'')+'<p>正确答案　<strong>'+safe(q.opt[0])+'</strong></p><p>'+safe(q.exp)+'</p></article>').join('')+'</details></div>'
 }
 function start(list,title,d=0){
@@ -299,8 +300,9 @@ function task(){
 const r=run,q=r.list[r.i];r.answered=false;r.opts=E.shuffle(q.opt)
 let html='<div class="taskhead">'+(r.inline?'随堂练习':'<span>第 '+(r.i+1)+' / '+r.list.length+' 题</span>　Unit '+q.u+' · '+q.cat)+'</div>'
 if(r.inline)html='<div id="roundprogress">'+roundProgress()+'</div><div class="taskkind">'+q.kind+'　·　每节 60 题，每轮随机 10 题</div>'
-html+='<h2 class="prompt">'+(q.en?'请写出英文单词或词组<br><strong>'+q.zh+'</strong>':q.q.replaceAll('___','<em class="blank"></em>'))+'</h2>'
-html+=q.en?'<form id="spell"><input id="word" aria-label="英文拼写" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文" maxlength="80">'+act('hear:'+q.id,ico('sound')+'听发音','btn soft')+'<button class="btn">检查</button></form>'+act('unsure','暂时不会','link'):'<div class="choices">'+r.opts.map((opt,i)=>act('answer:'+i,'<b>'+'ABC'[i]+'</b><span>'+opt+'</span>','choice')).join('')+'</div>'
+if(q.id.startsWith('x'))html+=examMaterial(q)
+html+='<h2 class="prompt">'+(q.en?'请写出英文单词或词组<br><strong>'+q.zh+'</strong>':examPrompt(q).replaceAll('___','<em class="blank"></em>'))+'</h2>'
+html+=q.typed?'<form id="spell"><input id="word" aria-label="输入答案" maxlength="140" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文答案"><button class="btn">检查</button></form>'+act('unsure','暂时不会','link'):q.en?'<form id="spell"><input id="word" aria-label="英文拼写" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文" maxlength="80">'+act('hear:'+q.id,ico('sound')+'听发音','btn soft')+'<button class="btn">检查</button></form>'+act('unsure','暂时不会','link'):'<div class="choices">'+r.opts.map((opt,i)=>act('answer:'+i,'<b>'+'ABCD'[i]+'</b><span>'+opt+'</span>','choice')).join('')+'</div>'
 $('#task').innerHTML=html+'<div id="feedback" aria-live="polite"></div>'
 if(q.en)$('#word').focus({preventScroll:true})
 }
@@ -314,17 +316,17 @@ document.querySelectorAll('#spell input,#spell button,[data-a="unsure"]').forEac
 let note=E.rec(q),status=ok?(note.miss?note.arch?'已移到已掌握':'再答对一次即可掌握':'回答正确'):'已自动加入错题本'
 updateHeader()
 if(r.inline&&r.i+1===r.list.length){$('#task').innerHTML=roundResult();$('#task').scrollIntoView({block:'start'});return}
-$('#feedback').innerHTML='<div class="feedback '+(ok?'yes':'no')+'"><b>'+(ok?'答对了':'答错了')+(status==='回答正确'?'':' · '+status)+'</b><p>正确答案　<strong>'+q.opt[0]+'</strong></p><p>'+q.exp+'</p></div><div class="actions">'+act('next',r.i+1===r.list.length?'查看结果':'下一题')+'</div>'
+$('#feedback').innerHTML='<div class="feedback '+(ok?'yes':'no')+'"><b>'+(ok?'答对了':'答错了')+(status==='回答正确'?'':' · '+status)+'</b><p>正确答案　<strong>'+examSolution(q)+'</strong></p><p>'+q.exp+'</p></div><div class="actions">'+act('next',r.i+1===r.list.length?'查看结果':'下一题')+'</div>'
 $('#feedback').scrollIntoView({block:'end',behavior:'smooth'})
 }
 function updateHeader(){let nav=$('header');if(nav)nav.outerHTML=hdr(route()[0]);repaintSync()}
 function result(){let r=run
-page(route()[0],'<div class="quiz"><div class="panel result"><div class="meta">'+r.title+'</div><h1>'+r.score+' / '+r.list.length+' 题正确</h1><p>'+(r.missed.length?'本次错题已记录，可以立即重练。':'全部答对了，可以继续学习下一项。')+'</p>'+(r.d?'<div class="note">第 '+r.d+' 天　'+plan[r.d-1][1]+'</div>':'')+'<div class="actions">'+(r.missed.length?act('again','重练本次错题'):'')+ (r.d&&!E.state().days.includes(r.d)?act('finish:'+r.d,'今天的任务已完成'):'')+act('quit','返回','btn soft')+'</div>'+r.missed.map(q=>'<div class="line"><b>'+q.title+'</b>　'+q.q+'<p>'+q.opt[0]+' · '+q.exp+'</p></div>').join('')+'</div></div>')}
+page(route()[0],'<div class="quiz"><div class="panel result"><div class="meta">'+r.title+'</div><h1>'+r.score+' / '+r.list.length+' 题正确</h1><p>'+(r.missed.length?'本次错题已记录，可以立即重练。':'全部答对了，可以继续学习下一项。')+'</p>'+(r.d?'<div class="note">第 '+r.d+' 天　'+plan[r.d-1][1]+'</div>':'')+'<div class="actions">'+(r.missed.length?act('again','重练本次错题'):'')+ (r.d&&!E.state().days.includes(r.d)?act('finish:'+r.d,'今天的任务已完成'):'')+act('quit','返回','btn soft')+'</div>'+r.missed.map(q=>'<div class="line"><b>'+q.title+'</b>　'+examPrompt(q)+examContext(q)+'<p>'+examSolution(q)+' · '+q.exp+'</p></div>').join('')+'</div></div>')}
 const empty=(title,info,cta)=>'<div class="panel empty">'+ico('book',38)+'<h2>'+title+'</h2><p>'+info+'</p>'+cta+'</div>'
 function mistakes(scroll=true){
 let list=E.wrong(arch,selected)
 page('wrong',head(StudySync.user?'云端错题本':'错题本','做错的题自动收录，连续答对两次移到「已掌握」。也可以手动归类。',list.length?act('review',ico('flip')+'重练这组题'):'')+'<div class="tools">'+chips(['待复习 '+E.wrong(false,selected).length,'已掌握 '+E.wrong(true,selected).length],arch?1:0,'arch')+options(selected)+'</div>'+(list.length?'<div class="mistakes">'+list.map(q=>{const r=E.rec(q)
-return '<article class="panel error"><div class="meta">UNIT '+q.u+' · '+q.title+'<span>错 '+r.miss+' 次 · 连对 '+Math.min(2,r.streak)+' / 2</span></div><h3>'+q.q+'</h3><p>上次错答　<span class="red">'+safe(r.wrong)+'</span></p><details><summary>查看答案与讲解</summary><p><b>'+q.opt[0]+'</b>　'+q.exp+'</p></details><div class="footactions">'+act('archive:'+q.id,arch?'移回待复习':'标记已掌握','link')+(q.id[0]==='t'||q.topic!=null?link('learn/'+(q.topic!=null?q.topic:topics.indexOf(q)),'复习知识点','link'):'')+act('retry:'+q.id,'重做','btn soft')+'</div></article>'}).join('')+'</div>':empty(arch?'还没有已掌握的错题':'这里暂时没有错题',selected?'可以切换单元查看其他错题。':'去做几道题，答错后会自动记录答案和解析。',act('mix','综合练习'))),scroll)}
+return '<article class="panel error"><div class="meta">UNIT '+q.u+' · '+q.title+'<span>错 '+r.miss+' 次 · 连对 '+Math.min(2,r.streak)+' / 2</span></div><h3>'+examPrompt(q)+'</h3>'+examContext(q)+'<p>上次错答　<span class="red">'+safe(r.wrong)+'</span></p><details><summary>查看答案与讲解</summary><p><b>'+examSolution(q)+'</b>　'+q.exp+'</p></details><div class="footactions">'+act('archive:'+q.id,arch?'移回待复习':'标记已掌握','link')+(q.id[0]==='t'||q.topic!=null?link('learn/'+(q.topic!=null?q.topic:topics.indexOf(q)),'复习知识点','link'):'')+act('retry:'+q.id,'重做','btn soft')+'</div></article>'}).join('')+'</div>':empty(arch?'还没有已掌握的错题':'这里暂时没有错题',selected?'可以切换单元查看其他错题。':'去做几道题，答错后会自动记录答案和解析。',act('mix','综合练习'))),scroll)}
 /**
  * 操作按钮若被底栏挡住，就滚到可见位置。
  */
@@ -340,7 +342,7 @@ function cards(scroll=true){
 if(!deckAsk&&!deckQueue.length&&!deckDone)freshDeck()
 const pool=E.wordSet(wu,side),spell=act('spelling',ico('pencil')+'拼写小测')
 const tools='<div class="tools">'+options(wu,true)+chips(['全单元','A 栏','B 栏'],side,'side')+chips(['英→中','中→英'],dir,'dir')+'</div>'
-const intro=head('单词卡','本组 '+pool.length+' 个词，拼写已掌握 '+pool.filter(E.mastered).length+' 个。一次一张，看过不算掌握。',spell)
+const intro=head('单词卡','本组 '+pool.length+' 个词，拼写已掌握 '+pool.filter(E.mastered).length+' 个。一次一张，看过不算掌握。',link('exam/'+wu+'/cards','短语与补充词','btn soft')+spell)
 if(deckAsk){
  const sideName=['全单元','A 栏','B 栏'][side],dirName=dir?'中→英':'英→中'
  page('card',intro+tools+'<div class="deck"><div class="panel flash flipped"><div class="meta">上次没背完</div><strong class="rounddone">还剩 '+deckQueue.length+' 张</strong><span class="meaning">Unit '+wu+' · '+sideName+' · '+dirName+'。接着背，或从头开始。</span></div><div class="studybar">'+act('deck-resume','接着背')+act('deck-restart','从头开始','btn soft')+'</div></div>',scroll)
@@ -366,7 +368,8 @@ page('plan',head('30 天学习计划','每天 45 分钟，另有 15 分钟可以
 function route(){return (location.hash.slice(1)||'home').split('/')}
 function render(){run=null;const [id,a,b]=route()
 if(!E||StudySync.locked)return
-if(id==='chart')report()
+if(id==='exam')examHub(a,b)
+else if(id==='chart')report()
 else if(id==='account')accountPage()
 else if(id==='learn')learn(Number(a))
 else if(id==='book')library()
@@ -391,10 +394,16 @@ if(a&&a.getAttribute('href')===location.hash){e.preventDefault();render();return
 const btn=e.target.closest('button[data-a]');if(!btn)return
 const [cmd,x]=btn.dataset.a.split(':'),n=+x,q=E.all[x]
 switch(cmd){
+case 'spell-mix':start(E.shuffle(words).slice(0,10),'单词拼写');break
+case 'paper':examStart(x);break
+case 'paper-back':if($('#paper')&&examValues($('#paper')).some(Boolean)&&!confirm('离开后未交卷的答案会丢失，确定返回吗？'))break;if(route()[2])location.hash='exam/'+examUnit();else render();break
+case 'exam-say':if(q)speakEnglish(q.opt[0]);break
+case 'paper-retry':examStart(x,examRun.list);break
+case 'paper-wrong':start(examRun.missed,'专项错题重练');break
 case 'register':case 'login':AuthUI.show(cmd);break
 case 'unit':start(E.forUnit(n),'Unit '+n+' 单元练习');break
 case 'mix':start(E.mix(),'综合练习');break
-case 'daily':start(E.daily(n),'第 '+n+' 天 · '+plan[n-1][0],n);break
+case 'daily':if(n>=21&&n<=24){location.hash='exam/'+(n===24?8:1)+'/'+['cloze','read','listen','write'][n-21];break}start(E.daily(n),'第 '+n+' 天 · '+plan[n-1][0],n);break
 case 'answer':answer(run.opts[n]);break
 case 'unsure':answer('暂时不会');break
 case 'next':if(!run.answered)return;if(run.inline){showLesson(E.lesson(idx),true);break}run.i++;run.i>=run.list.length?result():showQuestion();break

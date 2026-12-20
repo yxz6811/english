@@ -13,7 +13,7 @@ const rand=()=>randomBytes(32).toString('hex')
 const digest=t=>createHash('sha256').update(t).digest('hex')
 const secureEqual=(a,b)=>timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'))
 const hash=async(p,salt)=>(await derive(p,salt,32,{N:32768,r:8,p:3,maxmem:64*1024*1024})).toString('hex')
-const type={'.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.js':'text/javascript'}
+const type={'.mp3':'audio/mpeg','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.js':'text/javascript'}
 const files=new Map()
 for(const f of readdirSync(here+'/public')){
  const mime=type[extname(f)]
@@ -52,6 +52,20 @@ export function makeApp({database,origin,proxy=false}){
   if(!path.startsWith('/api/')){
    const file=files.get(path==='/'||path==='/english.html'?'/index.html':path)
    if(!file||req.method!=='GET'&&req.method!=='HEAD')return fail(404,'页面不存在')
+   if(file.mime==='audio/mpeg'){
+    const size=file.bytes.length
+    const headers={'Content-Type':file.mime,'Accept-Ranges':'bytes','Content-Length':String(size)}
+    if(req.method==='HEAD')return new Response(null,{headers})
+    const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range')||'')
+    if(range&&(range[1]||range[2])){
+     const a=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]))
+     const b=range[1]&&range[2]?Math.min(size-1,Number(range[2])):size-1
+     if(a>b)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}})
+     return new Response(file.bytes.subarray(a,b+1),{status:206,headers:{...headers,
+      'Content-Length':String(b-a+1),'Content-Range':'bytes '+a+'-'+b+'/'+size}})
+    }
+    return new Response(file.bytes,{headers})
+   }
    return new Response(req.method==='HEAD'?null:file.bytes,{headers:{'Content-Type':file.mime+'; charset=utf-8'}})
   }
   if(req.method!=='GET'&&(req.headers.get('origin')!==origin||req.headers.get('content-type')?.split(';')[0]!=='application/json'||(req.headers.get('sec-fetch-site')||'same-origin')!=='same-origin'))return fail(403,'请从本站打开')

@@ -1,3 +1,5 @@
+import makeExam from './public/exam-data.js'
+const extraIds=new Set(makeExam().items.map(q=>q.id))
 const LIMIT = 1500000;
 const wordLengths = [
     44,
@@ -12,6 +14,7 @@ const wordLengths = [
 const map = (v)=>v !== null && typeof v === 'object' && !Array.isArray(v);
 const nat = (v, max = 1e9)=>Number.isSafeInteger(v) && v >= 0 && v <= max;
 function question(id) {
+    if (extraIds.has(id)) return true;
     let m = /^([td])([1-9]?\d)$/.exec(id);
     if (m) return +m[2] < (m[1] === 't' ? 64 : 10);
     m = /^([bw])([1-9]?\d)_([1-9]?\d)$/.exec(id);
