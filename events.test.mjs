@@ -5,7 +5,7 @@ import {createContext,runInContext} from 'node:vm'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 
-const files=['content','wordnotes','bank','exam-data','core','sync','reports','account','exam','app']
+const files=['content','wordnotes','bank','exam-data','core','sync','reports','account','exam','night','challenge','app']
 const scripts=files.map(name=>readFileSync(new URL('./public/'+name+'.js',import.meta.url),'utf8'))
 function storage(){
  const m=new Map()

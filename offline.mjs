@@ -26,6 +26,10 @@ let html=String(read('index.html')).replace(/<script defer[^>]*><\/script>/,'')
    if(file==='content.js')js='const offlineAssets='+JSON.stringify(media)+';\n'+js
    return '<script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>'
  })
+if(process.argv.includes('--challenge')){
+ html=html.replace("location.hash.slice(1)||'home'","location.hash.slice(1)||'challenge/1'")
+  .replace('<title>拾词英语 · 八年级上册</title>','<title>星落拼写 · 拾词英语</title>')
+}
 const out=process.argv[2]||fileURLToPath(new URL('./拾词英语_期末离线版.html',import.meta.url))
 writeFileSync(out,html)
 console.log('Built '+out)

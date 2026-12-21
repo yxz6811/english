@@ -274,9 +274,10 @@ function page(name,body,scroll=true){
 const progress=(a,n)=>'<div class="progress"><div style="width:'+Math.round(100*a/n)+'%"></div></div>'
 const head=(name,detail,extra='')=>'<div class="heading"><div><h1>'+name+'</h1><p>'+detail+'</p></div><div class="actions">'+extra+'</div></div>'
 function subhead(t,m=''){return '<div class="sectionHead"><h2>'+t+'</h2>'+m+'</div>'}
+const challengeLink=(u,wrong=false)=>typeof StarGame==='undefined'?'':link('challenge/'+u+(wrong?'/wrong':''),'<span aria-hidden="true">★</span> '+(wrong?'错词挑战':'星落拼写'),'btn sg-entry')
 function home(){
 let st=E.stats(),q=E.next(),u=q.u,unit=units[u-1],day=st.day,v=plan[day-1]
-let body='<section class="hero"><div><p class="edition">人教版 · 八年级上册</p><div class="kicker"><span>UNIT '+u+'</span>'+unit[1]+'</div><h1>'+unit[0]+'</h1><p>'+unit[2]+'</p><div class="actions">'+link('learn/'+topics.indexOf(q),ico('play')+(st.done===64?'复习知识点':st.count?'继续学习':'开始学习'))+act('unit:'+u,ico('pencil')+'单元练习','btn white')+'</div></div></section>'
+let body='<section class="hero"><div><p class="edition">人教版 · 八年级上册</p><div class="kicker"><span>UNIT '+u+'</span>'+unit[1]+'</div><h1>'+unit[0]+'</h1><p>'+unit[2]+'</p><div class="actions">'+link('learn/'+topics.indexOf(q),ico('play')+(st.done===64?'复习知识点':st.count?'继续学习':'开始学习'))+act('unit:'+u,ico('pencil')+'单元练习','btn white')+challengeLink(u)+'</div></div></section>'
 let cards=units.map(([en,nc,g],i)=>{let a=E.forUnit(i+1).filter(E.mastered).length;return link('learn/'+(topics.findIndex(t=>t.u===i+1&&!E.mastered(t))>=0?topics.findIndex(t=>t.u===i+1&&!E.mastered(t)):i*8),unitIcon(i+1)+'<div class="grow"><div class="meta">UNIT '+(i+1)+'<span>'+a+' / 8</span></div><h3>'+nc+'</h3>'+progress(a,8)+'</div>','course panel')}).join('')
 body+=examBanner(u)
 body+='<div class="homegrid"><section>'+subhead('单元课程',link('book',ico('book',17)+'全部知识点','link'))+'<div class="unitgrid">'+cards+'</div></section><aside>'+subhead('学习进度',link('chart',ico('chart',17)+' 查看统计','link'))+
@@ -356,7 +357,7 @@ page(route()[0],'<div class="quiz"><div class="panel result"><div class="meta">'
 const empty=(title,info,cta)=>'<div class="panel empty">'+ico('book',38)+'<h2>'+title+'</h2><p>'+info+'</p>'+cta+'</div>'
 function mistakes(scroll=true){
 let list=E.wrong(arch,selected)
-page('wrong',head(StudySync.user?'云端错题本':'错题本','做错的题自动收录，连续答对两次移到「已掌握」。也可以手动归类。',list.length?act('review',ico('flip')+'重练这组题'):'')+'<div class="tools">'+chips(['待复习 '+E.wrong(false,selected).length,'已掌握 '+E.wrong(true,selected).length],arch?1:0,'arch')+options(selected)+'</div>'+(list.length?'<div class="mistakes">'+list.map(q=>{const r=E.rec(q)
+page('wrong',head(StudySync.user?'云端错题本':'错题本','做错的题自动收录，连续答对两次移到「已掌握」。也可以手动归类。',(list.length?act('review',ico('flip')+'重练这组题'):'')+(!arch&&list.some(q=>q.en)?challengeLink(selected,true):''))+'<div class="tools">'+chips(['待复习 '+E.wrong(false,selected).length,'已掌握 '+E.wrong(true,selected).length],arch?1:0,'arch')+options(selected)+'</div>'+(list.length?'<div class="mistakes">'+list.map(q=>{const r=E.rec(q)
 return '<article class="panel error"><div class="meta">UNIT '+q.u+' · '+q.title+'<span>错 '+r.miss+' 次 · 连对 '+Math.min(2,r.streak)+' / 2</span></div><h3>'+examPrompt(q)+'</h3>'+examContext(q)+'<p>上次错答　<span class="red">'+safe(r.wrong)+'</span></p><details><summary>查看答案与讲解</summary><p><b>'+examSolution(q)+'</b>　'+q.exp+'</p></details><div class="footactions">'+act('archive:'+q.id,arch?'移回待复习':'标记已掌握','link')+(q.id[0]==='t'||q.topic!=null?link('learn/'+(q.topic!=null?q.topic:topics.indexOf(q)),'复习知识点','link'):'')+act('retry:'+q.id,'重做','btn soft')+'</div></article>'}).join('')+'</div>':empty(arch?'还没有已掌握的错题':'这里暂时没有错题',selected?'可以切换单元查看其他错题。':'去做几道题，答错后会自动记录答案和解析。',act('mix','综合练习'))),scroll)}
 /**
  * 操作按钮若被底栏挡住，就滚到可见位置。
@@ -373,7 +374,7 @@ function cards(scroll=true){
 if(!deckAsk&&!deckQueue.length&&!deckDone)freshDeck()
 const pool=E.wordSet(wu,side),spell=act('spelling',ico('pencil')+'拼写小测')
 const tools='<div class="tools">'+options(wu,true)+chips(['全单元','A 栏','B 栏'],side,'side')+chips(['英→中','中→英'],dir,'dir')+'</div>'
-const intro=head('单词卡','本组 '+pool.length+' 个词，拼写已掌握 '+pool.filter(E.mastered).length+' 个。一次一张，看过不算掌握。',link('exam/'+wu+'/cards','短语与补充词','btn soft')+spell)
+const intro=head('单词卡','本组 '+pool.length+' 个词，拼写已掌握 '+pool.filter(E.mastered).length+' 个。一次一张，看过不算掌握。',link('exam/'+wu+'/cards','短语与补充词','btn soft')+spell+challengeLink(wu))
 if(deckAsk){
  const sideName=['全单元','A 栏','B 栏'][side],dirName=dir?'中→英':'英→中'
  page('card',intro+tools+'<div class="deck"><div class="panel flash flipped"><div class="meta">上次没背完</div><strong class="rounddone">还剩 '+deckQueue.length+' 张</strong><span class="meaning">Unit '+wu+' · '+sideName+' · '+dirName+'。接着背，或从头开始。</span></div><div class="studybar">'+act('deck-resume','接着背')+act('deck-restart','从头开始','btn soft')+'</div></div>',scroll)
@@ -398,7 +399,9 @@ const st=E.stats()
 page('plan',head('30 天学习计划','每天 45 分钟，另有 15 分钟可以用来练校内题。页码对应课本印刷页。勾选是自己打卡，校内做完也可以勾。')+'<div class="panel planner"><div class="sectionHead"><h2>完成 '+st.days+' / 30 天</h2>'+act('daily:'+st.day,'练习第 '+st.day+' 天','btn soft')+'</div>'+progress(st.days,30)+plan.map(([name,v,u],i)=>{let d=i+1,on=E.state().days.includes(d);return '<div class="planrow '+(on?'checked':d===st.day?'now':'')+'">'+act('tick:'+d,on?ico('check'):'','box','aria-label="第'+d+'天打卡，自己勾选" aria-pressed="'+on+'" title="自己勾选即可，校内做完也可以打卡"')+'<div class="grow"><h3><span>DAY '+d+'</span>'+name+'</h3><p>'+v+'</p><div class="actions">'+(d===1?link('card/1/1','认词','link'):u?link('learn/'+((u-1)*8+(name.endsWith('A')?0:4)),'知识点','link')+link('card/'+u+'/'+(name.endsWith('A')?1:2),'词卡','link'):'')+act('daily:'+d,'开始练习','link')+'</div></div></div>'}).join('')+'</div>',scroll)}
 function route(){return (location.hash.slice(1)||'home').split('/')}
 let lastScreen
-function render(){run=null;const [id,a,b]=route()
+function render(){
+if(typeof StarGame!=='undefined')StarGame.dispose()
+run=null;const [id,a,b]=route()
 if(!E||StudySync.locked)return
 // Sync, filters and the active navigation item can redraw an existing screen.
 const topicIndex=Number(a)
@@ -409,7 +412,8 @@ if(screen!==lastScreen){
  if(id==='wrong')trackStudy('mistake_open')
  if(id==='card')deckStarted=false
 }
-if(id==='exam')examHub(a,b)
+if(id==='challenge'&&typeof StarGame!=='undefined'){run={mode:'challenge'};StarGame.open(a,b)}
+else if(id==='exam')examHub(a,b)
 else if(id==='chart')report()
 else if(id==='account')accountPage()
 else if(id==='learn')learn(topicIndex)

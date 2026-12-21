@@ -39,6 +39,7 @@ const StudySync=(()=>{
  }
  function lock(){
   frozen=true;clearTimeout(timer);change('locked')
+  if(typeof StarGame!=='undefined')StarGame.dispose()
   // A stale tab must never publish one student's data into another session.
   root.innerHTML='<main class="wrap">'+empty('登录状态已改变','请重新打开当前账号。未同步的记录保留在原账号的本标签页里。',act('retry-init','重新载入'))+'</main>'
  }
