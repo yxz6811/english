@@ -326,15 +326,35 @@ function showQuestion(){
 let r=run
 page(route()[0],'<div class="quiz"><div class="sectionHead"><h2>'+r.title+'</h2>'+act('quit',ico('x')+'结束练习','link')+'</div>'+progress(r.i,r.list.length)+'<div class="panel detail" id="task"></div></div>')
 task()}
+// Grading is local. Sandboxed previews can run scripts but disable native forms.
+function bindAnswer(input,button,check,signal){
+ const options={signal}
+ button.addEventListener('click',check,options)
+ input.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return
+  e.preventDefault()
+  if(!e.repeat)check()
+ },options)
+ // Some touch keyboards signal Return as an edit instead of a key.
+ input.addEventListener('beforeinput',e=>{
+  if(e.isComposing||!['insertLineBreak','insertParagraph'].includes(e.inputType))return
+  e.preventDefault()
+  check()
+ },options)
+}
 function task(){
 const r=run,q=r.list[r.i];r.answered=false;r.opts=E.shuffle(q.opt)
 let html='<div class="taskhead">'+(r.inline?'随堂练习':'<span>第 '+(r.i+1)+' / '+r.list.length+' 题</span>　Unit '+q.u+' · '+q.cat)+'</div>'
 if(r.inline)html='<div id="roundprogress">'+roundProgress()+'</div><div class="taskkind">'+q.kind+'　·　每节 60 题，每轮随机 10 题</div>'
 if(q.id.startsWith('x'))html+=examMaterial(q)
 html+='<h2 class="prompt">'+(q.en?'请写出英文单词或词组<br><strong>'+q.zh+'</strong>':examPrompt(q).replaceAll('___','<em class="blank"></em>'))+'</h2>'
-html+=q.typed?'<form id="spell"><input id="word" aria-label="输入答案" maxlength="140" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文答案"><button class="btn">检查</button></form>'+act('unsure','暂时不会','link'):q.en?'<form id="spell"><input id="word" aria-label="英文拼写" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文" maxlength="80">'+act('hear:'+q.id,ico('sound')+'听发音','btn soft')+'<button class="btn">检查</button></form>'+act('unsure','暂时不会','link'):'<div class="choices">'+r.opts.map((opt,i)=>act('answer:'+i,'<b>'+'ABCD'[i]+'</b><span>'+opt+'</span>','choice')).join('')+'</div>'
+html+=q.typed?'<div id="spell" role="group" aria-label="填写答案"><input id="word" aria-label="输入答案" maxlength="140" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文答案"><button type="button" id="check-word" class="btn">检查</button></div>'+act('unsure','暂时不会','link'):q.en?'<div id="spell" role="group" aria-label="填写答案"><input id="word" aria-label="英文拼写" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文" maxlength="80">'+act('hear:'+q.id,ico('sound')+'听发音','btn soft')+'<button type="button" id="check-word" class="btn">检查</button></div>'+act('unsure','暂时不会','link'):'<div class="choices">'+r.opts.map((opt,i)=>act('answer:'+i,'<b>'+'ABCD'[i]+'</b><span>'+opt+'</span>','choice')).join('')+'</div>'
 $('#task').innerHTML=html+'<div id="feedback" aria-live="polite"></div>'
-if(q.en)$('#word').focus({preventScroll:true})
+if(q.typed||q.en){
+ const input=$('#word')
+ bindAnswer(input,$('#check-word'),()=>answer(input.value))
+ if(q.en)input.focus({preventScroll:true})
+}
 }
 function answer(a){
 let r=run;if(!r||r.answered)return;const q=r.list[r.i];if(!a.trim()){toast('先输入你的答案');return}
@@ -428,14 +448,18 @@ document.addEventListener('change',async e=>{
 if(e.target.id==='unit'){let n=+e.target.value;if(route()[0]==='card'){saveDeck();wu=n;offerOrStart();cards(false)}else{selected=n;route()[0]==='wrong'?mistakes(false):library(false)}}
 if(e.target.id==='import'){let file=e.target.files[0];e.target.value='';await importStudy(file)}
 })
-document.addEventListener('submit',e=>{if(e.target.id==='spell'){e.preventDefault();answer($('#word').value)}})
 document.addEventListener('click',e=>{
 const a=e.target.closest('a');if(a&&a.matches('[data-logout]')){e.preventDefault();if(StudySync.hasPending()){
  if(['conflict','rejected','offline'].includes(StudySync.status)&&confirm('还有记录尚未同步。确定下载本页备份并退出？云端将继续保留上次成功同步的版本。')){
   downloadStudy(E.state(),'未同步');AuthUI.signOut()
  }else{e.preventDefault();toast('还有未同步的练习，请处理后再退出。');StudySync.flush()}
  }else AuthUI.signOut();return}
-if(a&&a.getAttribute('href')===location.hash){e.preventDefault();render();return}
+const href=a?.getAttribute('href')
+if(href===location.hash){e.preventDefault();render();return}
+// In srcdoc previews, relative links resolve against the surrounding page.
+if(StudySync.portable&&href?.startsWith('#')){
+ e.preventDefault();location.hash=href;return
+}
 const btn=e.target.closest('button[data-a]');if(!btn)return
 const [cmd,x]=btn.dataset.a.split(':'),n=+x,q=E.all[x]
 switch(cmd){

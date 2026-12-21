@@ -17,6 +17,7 @@ async function open(hash,{session=storage(),local=storage(),signedIn=false,welco
   if(['#syncdot','.studybar'].includes(id))return null
   if(!nodes.has(id))nodes.set(id,{
    querySelector:node,querySelectorAll:()=>[],addEventListener(type,fn){this[type]=fn},
+   isConnected:true,style:{setProperty:noop},setAttribute:noop,classList:{remove:noop,add:noop,toggle:noop},
    scrollIntoView:noop,focus:noop,reset:noop,showModal:noop,elements:{namedItem:()=>({focus:noop})}
   })
   return nodes.get(id)
@@ -25,7 +26,7 @@ async function open(hash,{session=storage(),local=storage(),signedIn=false,welco
  const path='https://test.invalid/',location={hash,pathname:'/',href:path+(welcome?'?welcome=1':'')+hash,replace:noop}
  const ctx=createContext({
   document,location,history:{replaceState:noop},URL,AbortController,clearTimeout,setTimeout:noop,
-  window:null,addEventListener:noop,scrollTo:noop,confirm:()=>true,localStorage:local,sessionStorage:session,
+  window:null,matchMedia:()=>({matches:false}),cancelAnimationFrame:noop,addEventListener:noop,scrollTo:noop,confirm:()=>true,localStorage:local,sessionStorage:session,
   FormData:class extends Map{constructor(form){super(Object.entries(form.values||{}))}},
   fetch:async url=>({ok:true,json:async()=>url==='api/study'?{signedIn,name:'test',account:'private',rev:0}:{ok:true}}),
   umami:{track:(name,data)=>events.push({name,...data})}
@@ -170,4 +171,30 @@ test('registration and successful login are separate, redirect is consumed once'
   page.ready()
   return page.events
  }
+})
+
+
+test('preview accepts Enter, clicks and touch input without form submission or storage',async()=>{
+ const blocked=()=>{throw new Error('Storage unavailable')}
+ const {run,node,ready,events}=await open('#home',{portable:true,local:{getItem:blocked,setItem:blocked}})
+ ready()
+ run("drawStarLake=()=>{}; location.hash='#challenge/1'; render()")
+ assert.doesNotMatch(node('#app').innerHTML,/<form /)
+ const input=node('#sg-input')
+ const enter=(props={})=>input.keydown({key:'Enter',preventDefault(){},...props})
+ input.value=run("E.wordSet(1).find(w=>w.zh===$('.sg-prompt h1').textContent).en")
+ enter({isComposing:true})
+ enter({repeat:true})
+ assert.equal(run('E.stats().count'),0)
+ enter()
+ assert.equal(run('E.stats().right'),1)
+ assert.match(node('#sg-progress').innerHTML,/02<\/b>/)
+ input.value='typo'
+ node('button').click()
+ assert.equal(run('E.wrong().length'),1)
+ input.beforeinput({inputType:'insertLineBreak',preventDefault(){}})
+ assert.match(node('#sg-progress').innerHTML,/03<\/b>/)
+ assert.equal(run('E.stats().count'),2)
+ assert.match(run('StudySync.label()'),/临时模式/)
+ assert.deepEqual(events,[])
 })

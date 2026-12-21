@@ -96,8 +96,8 @@ const StarGame=(()=>{
    '<div class="sg-meter sg-combo">'+fire+'<b id="sg-combo">0</b><span>连击</span></div></div>'+
    '<div class="sg-sky"><div class="sg-track"></div><div class="sg-drop"><b class="sg-bonus"></b><div class="sg-star">'+star+'<i></i><i></i><i></i></div></div><div class="sg-flash" role="status"></div></div>'+
    '<div class="sg-question"><div class="sg-prompt" aria-live="polite"><h1></h1><div class="sg-desc"></div></div>'+
-   '<form id="sg-form" autocomplete="off"><div class="sg-letters" aria-hidden="true"></div><input id="sg-input" aria-label="输入英文拼写" placeholder="输入英文拼写" lang="en" inputmode="text" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="60">'+
-   '<button type="submit" aria-label="提交拼写">'+icon('enter',25)+'</button></form>'+
+   '<div id="sg-form" role="group" aria-label="单词拼写"><div class="sg-letters" aria-hidden="true"></div><input id="sg-input" aria-label="输入英文拼写" placeholder="输入英文拼写" lang="en" inputmode="text" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="60">'+
+   '<button type="button" aria-label="提交拼写">'+icon('enter',25)+'</button></div>'+
    '<div class="sg-buttons">'+button('listen',icon('sound',19)+'听发音')+button('skip','不会，记错词'+icon('skip',16))+'</div></div></div>'+
    '<div class="sg-bottom"><span id="syncstatus"></span><span class="sg-key"><kbd>Enter</kbd> 提交　 <kbd>Esc</kbd> 暂停</span><span id="sg-best"></span></div>'+
    '<div id="syncnotice" role="status"></div><dialog class="sg-modal" aria-labelledby="sg-modal-title"></dialog></main>'
@@ -186,7 +186,7 @@ const StarGame=(()=>{
   function grade(skip=false){
    if(!active()||dialog||phase!=='play')return
    const text=skip?'暂时不会':input.value.trim(),{q}=game.state()
-   if(!text){focus();return}
+   if(!text){toast('先输入英文拼写，或点「不会，记错词」');focus();return}
    phase='grading';freeze()
    const {ok,points}=game.answer(text,1-elapsed/duration)
    chime(ok)
@@ -261,8 +261,7 @@ const StarGame=(()=>{
     letters.children[i].classList.toggle('typed',i<input.value.length)
    }
   })
-  listen(form,'submit',e=>{
-   e.preventDefault()
+  bindAnswer(input,submit,()=>{
    if(dialog||!active())return
    if(phase==='correction'){
     const {q,list,results}=game.state()
@@ -273,7 +272,7 @@ const StarGame=(()=>{
     }
     if(q){prompt();focus()}else finish()
    }else grade()
-  })
+  },controller.signal)
   listen(document,'keydown',e=>{
    if(!active()||e.isComposing)return
    if(e.key==='Enter'&&e.repeat){e.preventDefault();return}
@@ -285,10 +284,12 @@ const StarGame=(()=>{
    select.value=u+(wrong?'/wrong':'')
   })
   listen(select,'change',()=>{
-   if((input.value||game?.state().results.length)&&!confirm('切换词库将结束本局，已答记录会保留。继续吗？')){
-    select.value=u+(wrong?'/wrong':'');return
-   }
-   location.hash='challenge/'+select.value
+   const target='challenge/'+select.value
+   if(!input.value&&!game?.state().results.length){location.hash=target;return}
+   select.value=u+(wrong?'/wrong':'')
+   show('切换词库？','<p>切换后会结束本局，已经提交的答案会保留。</p>',
+    button('continue','继续本局','','sg-primary')+button('switch','确认切换','','sg-return'))
+   ctrl('switch').addEventListener('click',()=>{location.hash=target},{once:true})
   })
   listen(modal,'cancel',e=>{
    e.preventDefault()

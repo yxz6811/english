@@ -17,6 +17,7 @@ const StudySync=(()=>{
  function change(v,why=''){status=v;message=why;if(typeof repaintSync==='function'&&E)repaintSync()}
  function label(){
   if(status==='unavailable')return '云端连接失败 · 正使用游客记录'
+  if(portable&&volatile)return '临时模式 · 关闭或刷新后记录会丢失'
   if(!user)return volatile?'本机存储不可用，请导出备份':'游客模式 · 学习记录仅保存在当前浏览器'
   return ({done:at?'已同步 · '+new Date(at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'已登录 · 等待首次练习',
    saving:'正在同步…',offline:'尚未同步',conflict:'云端有更新',rejected:'保存未成功',locked:'登录状态已改变'})[status]||'已登录'
@@ -35,6 +36,7 @@ const StudySync=(()=>{
  }
  function loadGuest(){
   const g=guest()
+  if(portable)try{localStorage.getItem(K)}catch{volatile=true}
   try{setCourse(g)}catch{setCourse(null);volatile=true}
  }
  function lock(){
@@ -69,7 +71,13 @@ const StudySync=(()=>{
  function write(state){
   if(frozen)return
   if(!user){
-   try{localStorage.setItem(K,JSON.stringify(state));volatile=false}catch{volatile=true;toast('本机保存失败，请导出备份')}
+   const wasTemporary=volatile
+   try{localStorage.setItem(K,JSON.stringify(state));volatile=false}
+   catch{
+    volatile=true
+    if(!wasTemporary)toast('本机保存失败，请导出备份')
+   }
+   if(volatile!==wasTemporary)repaintSync()
    return
   }
   if(suggest&&Object.keys(state.rec).length>0)suggest=false
